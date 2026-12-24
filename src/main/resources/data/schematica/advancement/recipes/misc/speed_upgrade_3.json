@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [ { "items": "schematica:speed_upgrade_2" } ] } },
+    "has_the_recipe": { "trigger": "minecraft:recipe_unlocked", "conditions": { "recipe": "schematica:speed_upgrade_3" } }
+  },
+  "requirements": [ [ "has_the_recipe", "has_material" ] ],
+  "rewards": { "recipes": [ "schematica:speed_upgrade_3" ] }
+}

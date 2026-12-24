@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["EBE", "BUB", "EBE"],
+  "key": { "E": { "tag": "c:gems/emerald" }, "B": { "tag": "c:rods/blaze" }, "U": { "item": "schematica:speed_upgrade_3" } },
+  "result": { "id": "schematica:speed_upgrade_4", "count": 1 }
+}

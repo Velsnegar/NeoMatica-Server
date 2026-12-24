@@ -1,5 +1,6 @@
 package com.github.lunatrius.schematica.config;
 
+import com.github.lunatrius.schematica.Schematica;
 import com.github.lunatrius.schematica.schematic.ReplaceMode;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -11,7 +12,6 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -19,7 +19,6 @@ import java.util.stream.Collectors;
 public final class ClientConfig {
     private static final String LANG = "schematica.config.";
     private static final String DEFAULT_DIRECTORY = "./schematics";
-    private static final boolean[] SWAP_SLOTS_DEFAULT = { false, false, false, false, false, true, true, true, true };
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     // general
@@ -34,17 +33,9 @@ public final class ClientConfig {
     public static final ModConfigSpec.DoubleValue BLOCK_DELTA;
     public static final ModConfigSpec.IntValue RENDER_DISTANCE;
     // printer
-    public static final ModConfigSpec.IntValue PLACE_DELAY;
-    public static final ModConfigSpec.IntValue TIMEOUT;
-    public static final ModConfigSpec.IntValue PLACE_DISTANCE;
-    public static final ModConfigSpec.BooleanValue PLACE_INSTANTLY;
     public static final ModConfigSpec.EnumValue<ReplaceMode> REPLACE_MODE;
     public static final ModConfigSpec.BooleanValue PROTECT_BLOCK_ENTITIES;
-    public static final ModConfigSpec.BooleanValue SKIP_MISSING;
-    public static final ModConfigSpec.BooleanValue PLACE_ADJACENT;
     public static final ModConfigSpec.BooleanValue PASTE_COMMANDS;
-    public static final List<ModConfigSpec.BooleanValue> SWAP_SLOTS;
-    public static final ModConfigSpec.BooleanValue LAYER_BY_LAYER;
     // tool
     public static final ModConfigSpec.BooleanValue TOOL_ENABLED;
     public static final ModConfigSpec.ConfigValue<String> TOOL_ITEM;
@@ -65,8 +56,9 @@ public final class ClientConfig {
                         value -> value instanceof String name && ResourceLocation.tryParse(name) != null);
         SORT_TYPE = option("sortType", "Default sort type for the material list.").define("sortType", "");
         TOOL_ENABLED = option("toolEnabled", "Select areas and move the schematic while holding the tool item.").define("toolEnabled", true);
-        TOOL_ITEM = option("toolItem", "The item used as the tool.")
-                .define("toolItem", "minecraft:stick", value -> value instanceof String name && ResourceLocation.tryParse(name) != null);
+        // Under another name than in the edition without items, where it is a stick.
+        TOOL_ITEM = option("wrenchItem", "The item used as the tool.")
+                .define("wrenchItem", Schematica.MODID + ":wrench", value -> value instanceof String name && ResourceLocation.tryParse(name) != null);
         BUILDER.pop();
 
         push("render");
@@ -81,24 +73,9 @@ public final class ClientConfig {
         BUILDER.pop();
 
         push("printer");
-        LAYER_BY_LAYER = option("layerByLayer", "In survival mode, finish each layer before starting the next.").define("layerByLayer", true);
-        PLACE_DELAY = option("placeDelay", "Delay between placement attempts (in ticks).").defineInRange("placeDelay", 1, 0, 20);
-        TIMEOUT = option("timeout", "Timeout before re-trying failed blocks.").defineInRange("timeout", 10, 0, 100);
-        PLACE_DISTANCE = option("placeDistance", "Maximum placement distance.").defineInRange("placeDistance", 5, 1, 5);
-        PLACE_INSTANTLY = option("placeInstantly", "Place all blocks that can be placed in one tick.").define("placeInstantly", false);
         REPLACE_MODE = option("replaceMode", "What the printer may do to blocks that are already there.").defineEnum("replaceMode", ReplaceMode.KEEP_SOLID);
         PROTECT_BLOCK_ENTITIES = option("protectBlockEntities", "The printer never replaces blocks that hold data, such as chests.").define("protectBlockEntities", true);
-        SKIP_MISSING = option("skipMissing", "In survival mode, go on without the blocks the player does not have.").define("skipMissing", false);
-        PLACE_ADJACENT = option("placeAdjacent", "Place blocks only if there is an adjacent block next to them.").define("placeAdjacent", true);
         PASTE_COMMANDS = option("pasteCommands", "In creative mode, keep the commands in command blocks. Only for schematics you trust.").define("pasteCommands", false);
-        BUILDER.translation(LANG + "category.printer.swapslots").push("swapslots");
-        final List<ModConfigSpec.BooleanValue> slots = new ArrayList<>();
-        for (int i = 0; i < SWAP_SLOTS_DEFAULT.length; i++) {
-            slots.add(option("swapSlot" + i, "Allow the printer to use hotbar slot " + (i + 1) + ".")
-                    .define("swapSlot" + i, SWAP_SLOTS_DEFAULT[i]));
-        }
-        SWAP_SLOTS = List.copyOf(slots);
-        BUILDER.pop();
         BUILDER.pop();
 
         push("debug");

@@ -49,6 +49,7 @@ public final class PrintRules {
     private static final List<IntegerProperty> AMOUNTS = List.of(BlockStateProperties.CANDLES, BlockStateProperties.LAYERS,
             BlockStateProperties.PICKLES, BlockStateProperties.EGGS, BlockStateProperties.FLOWER_AMOUNT);
     private static final Map<BlockState, Map<Item, Integer>> COSTS = new ConcurrentHashMap<>();
+    private static final Map<BlockState, Boolean> ALONE = new ConcurrentHashMap<>();
 
     private PrintRules() {}
 
@@ -87,6 +88,23 @@ public final class PrintRules {
             count = Math.max(1, (int) PipeBlock.PROPERTY_BY_DIRECTION.values().stream().filter(face -> state.getOptionalValue(face).orElse(false)).count());
         }
         return Map.of(item, count);
+    }
+
+    /** Whether the block can stand in the air by itself, unlike torches, rails or plants. */
+    public static boolean standsAlone(final BlockState state) {
+        return ALONE.computeIfAbsent(state, key -> {
+            try {
+                return key.canSurvive(NeighbourConnections.view(new Schematic(1, 1, 1), () -> {}), BlockPos.ZERO);
+            } catch (final RuntimeException e) {
+                return true; // a block of a mod that needs a real world to tell
+            }
+        });
+    }
+
+    /** The half that comes with the other one, and costs nothing. */
+    public static boolean isSecondHalf(final BlockState state) {
+        return state.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) == DoubleBlockHalf.UPPER
+                || state.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) == BedPart.HEAD;
     }
 
     /** Where the other half of a door, tall plant or bed is, or null for other blocks. */

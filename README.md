@@ -1,4 +1,8 @@
-# NeoMatica
+# NeoMatica Server
+
+[NeoMatica](https://github.com/Velsnegar/NeoMatica) with a Printing Station: blocks and items that build schematics in survival
+mode. **It has to be on the server and on every client.** To play on servers that do not have it, use NeoMatica itself, which
+adds no blocks or items. Install only one of the two.
 
 An unofficial port of [Schematica](https://github.com/Lunatrius/Schematica) by Lunatrius to NeoForge for Minecraft 1.21.1.
 
@@ -6,11 +10,26 @@ Reads `.nbt` (structure blocks, Create), `.schematic` (Minecraft 1.12 and older)
 `.schem` (WorldEdit, Sponge) files, and saves `.nbt`.
 
 Everything is in one window with a tab for each task. Drag the window by the bar with the schematic name, pull at its edges or
-corners to resize it, and double-click the bar to restore it. Before printing, choose what may happen to blocks that are already
-there (the same four modes as Create's schematicannon), whether chests and machines are protected, and whether to go on
-without missing items. In survival mode the printer breaks what is in the way with your best tool. The Swap tab exchanges
-one kind of block for another, including blocks of mods you do not have. The Chests tab shows where the chests linked
-to the printer are.
+corners to resize it, and double-click the bar to restore it. In creative mode in single player, the Print tab builds everything
+at once. The Swap tab exchanges one kind of block for another, including blocks of mods you do not have.
+
+## Printing Station
+
+In survival mode and on servers, a Printing Station builds the hologram by itself, like a 3D printer, even when you are away.
+
+- Join it with print cables to the chests with the materials. The Chests tab shows them.
+- It burns fuel for each block: first its own, then that of furnaces on its cables. A hot blaze burner of Create works as well.
+  As long as the player who started the print is in creative mode, it needs no fuel, but always the materials.
+- When something is in the way or missing, it waits: green means printing, yellow that it needs something, red that a cable or
+  chest is missing or that two stations share cables. It can also leave out everything that is missing.
+- It only breaks blocks if you choose one of the modes that replace them. What they drop goes into the chests.
+- The list beside its menu shows what is still missing.
+- Five upgrades, each made from the one before, raise the speed from 2 to 64 blocks per second, and the fuel for each block
+  up to three times.
+- A button changes the station, its cables and the frame between the industrial and the futuristic look.
+
+The Printing Wrench selects areas and moves the schematic. Sneak and right-click with it, or with a wrench of another mod, to
+take off a station or a cable.
 
 See `NOTICE.md` for credits and licenses.
 
@@ -29,5 +48,5 @@ Unix socket directory at another existing folder before running it:
 - [x] Stage 1: load schematics (`.nbt`, and `.schematic` from 1.12 and older)
 - [x] Stage 2: render the preview
 - [x] Stage 3: save schematics
-- [x] Stage 4: printer, supply chests
+- [x] Stage 4: printing station
 - [ ] Stage 5: materials (done), flip/rotate (done), replace (done), server downloads

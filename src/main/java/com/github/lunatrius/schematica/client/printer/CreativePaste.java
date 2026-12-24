@@ -118,14 +118,14 @@ public final class CreativePaste {
         return paste == null ? 0 : (float) paste.chunk / paste.chunks;
     }
 
-    static void start(final Placement placement) {
+    public static void start(final Placement placement) {
         final Minecraft minecraft = Minecraft.getInstance();
         final IntegratedServer server = minecraft.getSingleplayerServer();
         running = new CreativePaste(server, server.getLevel(minecraft.level.dimension()), placement);
     }
 
     /** What was placed so far stays. */
-    static void cancel() {
+    public static void cancel() {
         final CreativePaste paste = running;
         if (paste != null) {
             paste.server.execute(() -> {

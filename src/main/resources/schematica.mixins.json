@@ -2,7 +2,7 @@
   "required": true,
   "package": "com.github.lunatrius.schematica.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["BlockItemInvoker"],
-  "client": ["LevelRendererMixin", "MultiPlayerGameModeAccessor", "MultiPlayerGameModeMixin", "SignEditScreenAccessor"],
+  "mixins": ["BaseContainerAccessor"],
+  "client": ["LevelRendererMixin"],
   "injectors": { "defaultRequire": 1 }
 }

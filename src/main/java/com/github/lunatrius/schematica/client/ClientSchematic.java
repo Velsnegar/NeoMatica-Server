@@ -1,7 +1,7 @@
 package com.github.lunatrius.schematica.client;
 
 import com.github.lunatrius.schematica.Schematica;
-import com.github.lunatrius.schematica.client.printer.Printer;
+
 import com.github.lunatrius.schematica.client.render.SchematicRenderer;
 import com.github.lunatrius.schematica.config.ServerConfig;
 import com.github.lunatrius.schematica.schematic.LoadedSchematic;
@@ -45,8 +45,7 @@ public final class ClientSchematic {
     public static void unload() {
         generation++;
         current = null;
-        Printer.stop();
-        Printer.forgetSigns();
+
         SchematicRenderer.clear();
     }
 
@@ -85,7 +84,6 @@ public final class ClientSchematic {
 
     private static void finishLoading(final String name, final Result result) {
         final Schematic schematic = result.placement.getSchematic();
-        Printer.stop();
         current = result.placement;
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null) {

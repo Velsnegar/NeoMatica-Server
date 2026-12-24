@@ -1,9 +1,10 @@
 package com.github.lunatrius.schematica.client;
 
 import com.github.lunatrius.schematica.client.AreaSelection.Part;
-import com.github.lunatrius.schematica.client.printer.Printer;
+
 import com.github.lunatrius.schematica.client.gui.Ui;
 import com.github.lunatrius.schematica.config.ClientConfig;
+import com.github.lunatrius.schematica.station.WrenchUse;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -14,6 +15,8 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -30,7 +33,7 @@ import java.util.List;
 public final class ToolHandler {
     private static final double RANGE = 200;
 
-    public enum Mode { SELECT_AREA, MOVE_SCHEMATIC, LINK_CHESTS }
+    public enum Mode { SELECT_AREA, MOVE_SCHEMATIC }
 
     private static final int HOVER_TICKS = 40;
 
@@ -59,6 +62,9 @@ public final class ToolHandler {
             if (minecraft.options.keyAttack.matchesMouse(event.getButton())) {
                 primary();
             } else if (minecraft.options.keyUse.matchesMouse(event.getButton())) {
+                if (isTakingOff(minecraft)) {
+                    return;
+                }
                 secondary();
             } else if (minecraft.options.keyPickItem.matchesMouse(event.getButton())) {
                 middle();
@@ -69,6 +75,13 @@ public final class ToolHandler {
         } else if (minecraft.options.keyPickItem.matchesMouse(event.getButton()) && !Screen.hasShiftDown() && PreviewPicker.pickIfInFront()) {
             event.setCanceled(true);
         }
+    }
+
+    /** A station or a cable right in front of the player, which the wrench takes off. */
+    private static boolean isTakingOff(final Minecraft minecraft) {
+        return minecraft.options.keyShift.isDown() && WrenchUse.isWrench(minecraft.player.getMainHandItem())
+                && minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && WrenchUse.canTakeOff(minecraft.level.getBlockState(hit.getBlockPos()));
     }
 
     static void onScroll(final InputEvent.MouseScrollingEvent event) {
@@ -85,9 +98,6 @@ public final class ToolHandler {
         }
         if (control) {
             mode = Mode.values()[Math.floorMod(mode.ordinal() + (delta > 0 ? 1 : -1), Mode.values().length)];
-            if (mode == Mode.LINK_CHESTS) {
-                Supplies.query();
-            }
             return true;
         }
         return onFace(player, alt, delta > 0 ? 1 : -1);
@@ -98,9 +108,6 @@ public final class ToolHandler {
      * Without push, the schematic is mirrored at that face instead. Returns false if there is nothing to do.
      */
     private static boolean onFace(final LocalPlayer player, final boolean push, final int amount) {
-        if (mode == Mode.LINK_CHESTS) {
-            return false;
-        }
         final FaceTarget onArea = areaFace(player);
         final FaceTarget onSchematic = schematicFace(player, onArea);
         final Placement placement = ClientSchematic.get();
@@ -140,7 +147,7 @@ public final class ToolHandler {
     static void onMovementInput(final MovementInputUpdateEvent event) {
         if (!event.getInput().shiftKeyDown || !(event.getEntity() instanceof LocalPlayer player) || !player.getAbilities().flying) {
             hoverTicks = HOVER_TICKS;
-        } else if (hoverTicks > 0 && isActive() && mode != Mode.LINK_CHESTS && schematicFace(player, areaFace(player)) != null) {
+        } else if (hoverTicks > 0 && isActive() && schematicFace(player, areaFace(player)) != null) {
             hoverTicks--;
             event.getInput().shiftKeyDown = false;
         }
@@ -155,11 +162,6 @@ public final class ToolHandler {
     private static void secondary() {
         if (mode == Mode.SELECT_AREA) {
             placeCorner(Part.CORNER_2);
-        } else if (mode == Mode.LINK_CHESTS) {
-            // Only within normal reach, as if opening the chest.
-            if (Minecraft.getInstance().hitResult instanceof BlockHitResult hit && hit.getType() != HitResult.Type.MISS) {
-                Supplies.toggle(hit.getBlockPos());
-            }
         } else if (ClientSchematic.get() != null) {
             // On top of the block clicked, or in its place while sneaking.
             final BlockPos pos = target(!Minecraft.getInstance().player.isShiftKeyDown());
@@ -234,7 +236,6 @@ public final class ToolHandler {
         if (isActive()) {
             describe(lines);
         }
-        lines.addAll(Printer.describe());
 
         if (lines.isEmpty()) {
             return;
@@ -253,7 +254,7 @@ public final class ToolHandler {
         lines.add(text(switch (mode) {
             case SELECT_AREA -> "mode.select";
             case MOVE_SCHEMATIC -> "mode.move";
-            case LINK_CHESTS -> "mode.link";
+
         }).withStyle(ChatFormatting.GREEN));
         if (mode == Mode.SELECT_AREA) {
             lines.add(position("corner1", AreaSelection.getCorner(Part.CORNER_1)).withStyle(ChatFormatting.RED));
@@ -271,9 +272,6 @@ public final class ToolHandler {
             lines.add(hint("hint.part"));
             lines.add(hint("hint.clear"));
             lines.add(text("hint.save", KeyBindings.SAVE.getTranslatedKeyMessage()).withStyle(ChatFormatting.GRAY));
-        } else if (mode == Mode.LINK_CHESTS) {
-            lines.add(text("chests", Supplies.getChests().size()));
-            lines.add(hint("hint.link"));
         } else {
             final Placement placement = ClientSchematic.get();
             lines.add(placement == null ? Component.translatable("schematica.gui.noschematic") : position("origin", placement.getOrigin()));
@@ -282,9 +280,7 @@ public final class ToolHandler {
             final FaceTarget face = schematicFace(Minecraft.getInstance().player, null);
             lines.add(hint(face == null ? "hint.mirror" : "hint.mirror." + face.face().getAxis().getName()));
         }
-        if (mode != Mode.LINK_CHESTS) {
-            lines.add(hint("hint.nudge"));
-        }
+        lines.add(hint("hint.nudge"));
         lines.add(hint("hint.mode"));
     }
 

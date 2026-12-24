@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["GRG", "RUR", "GRG"],
+  "key": { "G": { "tag": "c:ingots/gold" }, "R": { "tag": "c:dusts/redstone" }, "U": { "item": "schematica:speed_upgrade_1" } },
+  "result": { "id": "schematica:speed_upgrade_2", "count": 1 }
+}

@@ -1,0 +1,28 @@
+{ "multipart": [
+   { "when": { "skin": "industrial" }, "apply": { "model": "schematica:block/print_cable_core" } }
+  ,{ "when": { "skin": "industrial", "north": "true|end" }, "apply": { "model": "schematica:block/print_cable_side", "x": 0, "y": 0 } }
+  ,{ "when": { "skin": "industrial", "north": "end" }, "apply": { "model": "schematica:block/print_cable_flange", "x": 0, "y": 0 } }
+  ,{ "when": { "skin": "industrial", "east": "true|end" }, "apply": { "model": "schematica:block/print_cable_side", "x": 0, "y": 90 } }
+  ,{ "when": { "skin": "industrial", "east": "end" }, "apply": { "model": "schematica:block/print_cable_flange", "x": 0, "y": 90 } }
+  ,{ "when": { "skin": "industrial", "south": "true|end" }, "apply": { "model": "schematica:block/print_cable_side", "x": 0, "y": 180 } }
+  ,{ "when": { "skin": "industrial", "south": "end" }, "apply": { "model": "schematica:block/print_cable_flange", "x": 0, "y": 180 } }
+  ,{ "when": { "skin": "industrial", "west": "true|end" }, "apply": { "model": "schematica:block/print_cable_side", "x": 0, "y": 270 } }
+  ,{ "when": { "skin": "industrial", "west": "end" }, "apply": { "model": "schematica:block/print_cable_flange", "x": 0, "y": 270 } }
+  ,{ "when": { "skin": "industrial", "up": "true|end" }, "apply": { "model": "schematica:block/print_cable_side", "x": 270, "y": 0 } }
+  ,{ "when": { "skin": "industrial", "up": "end" }, "apply": { "model": "schematica:block/print_cable_flange", "x": 270, "y": 0 } }
+  ,{ "when": { "skin": "industrial", "down": "true|end" }, "apply": { "model": "schematica:block/print_cable_side", "x": 90, "y": 0 } }
+  ,{ "when": { "skin": "industrial", "down": "end" }, "apply": { "model": "schematica:block/print_cable_flange", "x": 90, "y": 0 } }
+  ,{ "when": { "skin": "futuristic" }, "apply": { "model": "schematica:block/print_cable_core_futuristic" } }
+  ,{ "when": { "skin": "futuristic", "north": "true|end" }, "apply": { "model": "schematica:block/print_cable_side_futuristic", "x": 0, "y": 0 } }
+  ,{ "when": { "skin": "futuristic", "north": "end" }, "apply": { "model": "schematica:block/print_cable_flange_futuristic", "x": 0, "y": 0 } }
+  ,{ "when": { "skin": "futuristic", "east": "true|end" }, "apply": { "model": "schematica:block/print_cable_side_futuristic", "x": 0, "y": 90 } }
+  ,{ "when": { "skin": "futuristic", "east": "end" }, "apply": { "model": "schematica:block/print_cable_flange_futuristic", "x": 0, "y": 90 } }
+  ,{ "when": { "skin": "futuristic", "south": "true|end" }, "apply": { "model": "schematica:block/print_cable_side_futuristic", "x": 0, "y": 180 } }
+  ,{ "when": { "skin": "futuristic", "south": "end" }, "apply": { "model": "schematica:block/print_cable_flange_futuristic", "x": 0, "y": 180 } }
+  ,{ "when": { "skin": "futuristic", "west": "true|end" }, "apply": { "model": "schematica:block/print_cable_side_futuristic", "x": 0, "y": 270 } }
+  ,{ "when": { "skin": "futuristic", "west": "end" }, "apply": { "model": "schematica:block/print_cable_flange_futuristic", "x": 0, "y": 270 } }
+  ,{ "when": { "skin": "futuristic", "up": "true|end" }, "apply": { "model": "schematica:block/print_cable_side_futuristic", "x": 270, "y": 0 } }
+  ,{ "when": { "skin": "futuristic", "up": "end" }, "apply": { "model": "schematica:block/print_cable_flange_futuristic", "x": 270, "y": 0 } }
+  ,{ "when": { "skin": "futuristic", "down": "true|end" }, "apply": { "model": "schematica:block/print_cable_side_futuristic", "x": 90, "y": 0 } }
+  ,{ "when": { "skin": "futuristic", "down": "end" }, "apply": { "model": "schematica:block/print_cable_flange_futuristic", "x": 90, "y": 0 } }
+] }

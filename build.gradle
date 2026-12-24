@@ -31,7 +31,7 @@ repositories {
 }
 
 base {
-    archivesName = 'neomatica'
+    archivesName = 'neomatica-server'
 }
 
 jar {

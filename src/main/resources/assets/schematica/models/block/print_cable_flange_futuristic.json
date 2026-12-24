@@ -1,0 +1,7 @@
+{
+  "textures": { "flange": "schematica:block/print_flange_futuristic", "particle": "schematica:block/print_flange_futuristic" },
+  "elements": [ { "from": [4, 4, -1], "to": [12, 12, 2], "faces": {
+    "north": { "texture": "#flange", "uv": [0, 0, 16, 16] }, "south": { "texture": "#flange", "uv": [0, 0, 16, 16] },
+    "east": { "texture": "#flange", "uv": [0, 0, 6, 16] }, "west": { "texture": "#flange", "uv": [0, 0, 6, 16] },
+    "up": { "texture": "#flange", "uv": [0, 0, 16, 6] }, "down": { "texture": "#flange", "uv": [0, 0, 16, 6] } } } ]
+}

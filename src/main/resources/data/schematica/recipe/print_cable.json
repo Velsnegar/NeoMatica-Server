@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["CCC", "RRR", "CCC"],
+  "key": { "C": { "tag": "c:ingots/copper" }, "R": { "tag": "c:dusts/redstone" } },
+  "result": { "id": "schematica:print_cable", "count": 8 }
+}

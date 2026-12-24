@@ -2,22 +2,23 @@ package com.github.lunatrius.schematica.client.gui;
 
 import com.github.lunatrius.schematica.client.printer.CreativePaste;
 import com.github.lunatrius.schematica.client.printer.PrintEstimate;
-import com.github.lunatrius.schematica.client.printer.Printer;
 import com.github.lunatrius.schematica.config.ClientConfig;
+import com.github.lunatrius.schematica.config.ServerConfig;
 import com.github.lunatrius.schematica.schematic.ReplaceMode;
 import com.github.lunatrius.schematica.schematic.ReplaceMode.Decision;
+import com.github.lunatrius.schematica.station.StationContent;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import java.util.List;
+
 /** What the printer may do, what that means here, and the button to start it. */
 public class PrintScreen extends ModScreen {
     private static final int RECOUNT_TICKS = 40;
-    private static final ItemStack WORLD = new ItemStack(Items.STONE);
-    private static final ItemStack SOLID = new ItemStack(Items.BRICKS);
-    private static final ItemStack LOOSE = new ItemStack(Items.POPPY);
 
     /** The last complete one, shown while the next one is counting. */
     private PrintEstimate estimate;
@@ -31,14 +32,17 @@ public class PrintScreen extends ModScreen {
 
     @Override
     void initContent() {
+        this.start = null;
+        if (!CreativePaste.isPossible()) {
+            return; // stations do it, see renderContent
+        }
         final ReplaceMode[] modes = ReplaceMode.values();
         final int width = (this.w - (modes.length - 1) * GAP) / modes.length;
         for (int i = 0; i < modes.length; i++) {
-            addRenderableWidget(new ModeButton(this.x + i * (width + GAP), this.y + 11, width, modes[i]));
+            addRenderableWidget(modeButton(this.x + i * (width + GAP), width, modes[i]));
         }
         addToggle(0, "protectBlockEntities", ClientConfig.PROTECT_BLOCK_ENTITIES);
-        addToggle(1, "skipMissing", ClientConfig.SKIP_MISSING);
-        addToggle(2, "layerByLayer", ClientConfig.LAYER_BY_LAYER);
+
         this.start = addRenderableWidget(new UiButton(this.x, bottom() - 20, this.w, 20, Component.empty(), this::startOrStop));
         updateStart();
         if (this.estimate == null && this.next == null) {
@@ -56,7 +60,6 @@ public class PrintScreen extends ModScreen {
     }
 
     private void onOptionChanged() {
-        Printer.restart();
         this.estimate = null;
         recount();
     }
@@ -74,14 +77,15 @@ public class PrintScreen extends ModScreen {
         }
     }
 
-    private static boolean isRunning() {
-        return Printer.isEnabled() || CreativePaste.isRunning();
-    }
-
     private void startOrStop() {
-        final boolean wasRunning = isRunning();
-        Printer.toggle();
-        if (!wasRunning && isRunning()) {
+        if (CreativePaste.isRunning()) {
+            CreativePaste.cancel();
+        } else if (!this.placement.isHere()) {
+            this.minecraft.player.displayClientMessage(Component.translatable("schematica.message.otherDimension").withStyle(ChatFormatting.YELLOW), false);
+        } else if (ServerConfig.SPEC.isLoaded() && !ServerConfig.PRINTER_ENABLED.get()) {
+            this.minecraft.player.displayClientMessage(Component.translatable("schematica.message.printerDisabled").withStyle(ChatFormatting.RED), true);
+        } else {
+            CreativePaste.start(this.placement);
             onClose();
         }
     }
@@ -89,7 +93,7 @@ public class PrintScreen extends ModScreen {
     /** The key opens this tab, and pressed again it starts to print. */
     @Override
     void onOwnKey() {
-        if (this.placement == null) {
+        if (this.placement == null || !CreativePaste.isPossible()) {
             onClose();
         } else {
             startOrStop();
@@ -97,7 +101,7 @@ public class PrintScreen extends ModScreen {
     }
 
     private void updateStart() {
-        final boolean running = isRunning();
+        final boolean running = CreativePaste.isRunning();
         this.start.setMessage(Component.translatable(running ? "schematica.gui.stopprint" : "schematica.gui.startprint"));
         this.start.fill(running ? Ui.STOP : Ui.GO);
     }
@@ -105,6 +109,12 @@ public class PrintScreen extends ModScreen {
     @Override
     public void tick() {
         if (this.placement == null) {
+            return;
+        }
+        if (CreativePaste.isPossible() != (this.start != null)) {
+            rebuildWidgets(); // the game mode has changed
+        }
+        if (this.start == null) {
             return;
         }
         updateStart();
@@ -117,11 +127,15 @@ public class PrintScreen extends ModScreen {
 
     @Override
     void renderContent(final GuiGraphics graphics, final int mouseX, final int mouseY) {
+        if (this.start == null) {
+            describeStation(graphics);
+            return;
+        }
         label(graphics, Component.translatable("schematica.gui.existingblocks"), this.x, this.y, Ui.DIM);
         final ReplaceMode mode = ClientConfig.REPLACE_MODE.get();
         graphics.drawWordWrap(this.font, mode.getDescription(), this.x, this.y + 39, this.w, 0xFF000000 | (mode == ReplaceMode.SOLID_WITH_EMPTY ? Ui.YELLOW : 0xD5DDEB));
 
-        final int top = this.y + 107;
+        final int top = this.y + 82;
         final int width = (this.w - 3 * GAP) / 4;
         cell(graphics, 0, top, width, "place", Decision.PLACE, Ui.GREEN);
         cell(graphics, 1, top, width, "replace", Decision.REPLACE, Ui.YELLOW);
@@ -135,7 +149,17 @@ public class PrintScreen extends ModScreen {
         } else {
             final boolean partial = this.estimate != null && this.estimate.isPartial();
             Ui.text(graphics, this.font, Component.translatable(partial ? "schematica.gui.partial"
-                    : CreativePaste.isPossible() ? "schematica.gui.creativeprint" : "schematica.gui.survivalprint"), this.x, line, this.w, partial ? Ui.YELLOW : Ui.DIM);
+                    : "schematica.gui.creativeprint"), this.x, line, this.w, partial ? Ui.YELLOW : Ui.DIM);
+        }
+    }
+
+    private void describeStation(final GuiGraphics graphics) {
+        final List<ItemStack> icons = List.of(StationContent.STATION_ITEM.toStack(), StationContent.CABLE_ITEM.toStack(), new ItemStack(Items.COAL), ReplaceButton.WORLD);
+        label(graphics, Component.translatable("schematica.gui.stationprint"), this.x, this.y, Ui.TEXT);
+        for (int i = 0; i < icons.size(); i++) {
+            final int top = this.y + 16 + i * 25;
+            graphics.renderItem(icons.get(i), this.x, top);
+            graphics.drawWordWrap(this.font, Component.translatable("schematica.gui.stationprint." + (i + 1)), this.x + 22, top, this.w - 22, 0xFF000000 | Ui.DIM);
         }
     }
 
@@ -147,47 +171,11 @@ public class PrintScreen extends ModScreen {
         graphics.drawCenteredString(this.font, Component.translatable("schematica.gui.estimate." + key), left + width / 2, top + 13, Ui.DIM);
     }
 
-    /** Shows what becomes of a block that is already there. */
-    private final class ModeButton extends UiButton {
-        private final ReplaceMode mode;
-
-        ModeButton(final int x, final int y, final int width, final ReplaceMode mode) {
-            super(x, y, width, 24, mode.getTranslatedName(), () -> {
-                ClientConfig.REPLACE_MODE.set(mode);
-                ClientConfig.REPLACE_MODE.save();
-                onOptionChanged();
-            });
-            this.mode = mode;
-            selectedIf(() -> ClientConfig.REPLACE_MODE.get() == mode);
-            tooltip(mode.getTranslatedName());
-        }
-
-        @Override
-        void renderFace(final GuiGraphics graphics) {
-            final int left = getX() + getWidth() / 2 - 25;
-            final int top = getY() + 4;
-            graphics.renderItem(WORLD, left, top);
-            if (this.mode == ReplaceMode.KEEP_SOLID) {
-                Ui.glyph(graphics, Ui.CROSS, left + 21, top + 5, 0xFF000000 | Ui.RED);
-            } else {
-                Ui.glyph(graphics, Ui.ARROW, left + 21, top + 5, 0xFFFFFFFF);
-            }
-            switch (this.mode) {
-                case KEEP_SOLID, SOLID_WITH_SOLID -> graphics.renderItem(SOLID, left + 34, top);
-                case SOLID_WITH_ANY -> {
-                    graphics.renderItem(SOLID, left + 31, top);
-                    graphics.renderItem(LOOSE, left + 39, top);
-                }
-                case SOLID_WITH_EMPTY -> {
-                    for (int i = 0; i < 14; i += 4) {
-                        final int color = 0xFFB9C6DC;
-                        graphics.fill(left + 35 + i, top + 1, left + 37 + i, top + 2, color);
-                        graphics.fill(left + 35 + i, top + 14, left + 37 + i, top + 15, color);
-                        graphics.fill(left + 35, top + 1 + i, left + 36, top + 3 + i, color);
-                        graphics.fill(left + 48, top + 1 + i, left + 49, top + 3 + i, color);
-                    }
-                }
-            }
-        }
+    private ReplaceButton modeButton(final int left, final int width, final ReplaceMode mode) {
+        return new ReplaceButton(left, this.y + 11, width, mode, mode.getTranslatedName(), () -> ClientConfig.REPLACE_MODE.get() == mode, () -> {
+            ClientConfig.REPLACE_MODE.set(mode);
+            ClientConfig.REPLACE_MODE.save();
+            onOptionChanged();
+        });
     }
 }

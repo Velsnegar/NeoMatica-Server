@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["DQD", "QUQ", "DQD"],
+  "key": { "D": { "tag": "c:gems/diamond" }, "Q": { "tag": "c:gems/quartz" }, "U": { "item": "schematica:speed_upgrade_2" } },
+  "result": { "id": "schematica:speed_upgrade_3", "count": 1 }
+}

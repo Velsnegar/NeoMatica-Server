@@ -108,7 +108,7 @@ class MirrorTest {
     @Test
     void mirroringAndTurningFitTogether() {
         final Random random = new Random(3);
-        final var states = BuiltInRegistries.BLOCK.stream().filter(block -> !(block instanceof SkullBlock)).toList();
+        final var states = BuiltInRegistries.BLOCK.stream().filter(block -> !(block instanceof SkullBlock) && !block.defaultBlockState().isAir()).toList();
         for (final int[] size : new int[][] { { 4, 3, 5 }, { 5, 4, 2 }, { 1, 1, 1 }, { 6, 2, 6 } }) {
             final Schematic s = new Schematic(size[0], size[1], size[2]);
             for (final BlockPos pos : BlockPos.betweenClosed(0, 0, 0, size[0] - 1, size[1] - 1, size[2] - 1)) {

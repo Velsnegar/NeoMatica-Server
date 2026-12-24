@@ -1,8 +1,10 @@
 package com.github.lunatrius.schematica.client;
 
 import com.github.lunatrius.schematica.Schematica;
+import com.github.lunatrius.schematica.client.gui.StationScreen;
 import com.github.lunatrius.schematica.client.render.SchematicRenderer;
 import com.github.lunatrius.schematica.config.ClientConfig;
+import com.github.lunatrius.schematica.station.StationContent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -13,6 +15,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
@@ -27,6 +30,7 @@ public class SchematicaClient {
         modEventBus.addListener(SchematicaClient::onConfigReloading);
         modEventBus.addListener(SchematicaClient::onLoadComplete);
         modEventBus.addListener(SchematicaClient::onRegisterReloadListeners);
+        modEventBus.addListener((final RegisterMenuScreensEvent event) -> event.register(StationContent.STATION_MENU.get(), StationScreen::new));
 
         ClientEvents.register();
     }

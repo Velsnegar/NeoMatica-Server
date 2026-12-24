@@ -1,5 +1,6 @@
 package com.github.lunatrius.schematica.schematic;
 
+import com.github.lunatrius.schematica.station.CableBlock;
 import net.minecraft.core.Direction;
 import net.minecraft.core.FrontAndTop;
 import net.minecraft.world.level.block.ChorusPlantBlock;
@@ -53,6 +54,9 @@ final class MirroredState {
 
     /** Blocks that cannot be upside down stay upright. */
     private static BlockState upsideDown(final BlockState state) {
+        if (state.getBlock() instanceof CableBlock) {
+            return CableBlock.upsideDown(state);
+        }
         BlockState result = state;
         if (state.hasProperty(BlockStateProperties.UP) && state.hasProperty(BlockStateProperties.DOWN)) {
             result = exchange(state, BlockStateProperties.UP, BlockStateProperties.DOWN);

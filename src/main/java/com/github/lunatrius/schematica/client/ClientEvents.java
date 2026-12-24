@@ -8,7 +8,7 @@ import com.github.lunatrius.schematica.client.gui.PrintScreen;
 import com.github.lunatrius.schematica.client.gui.SaveScreen;
 import com.github.lunatrius.schematica.client.gui.SwapScreen;
 import com.github.lunatrius.schematica.client.printer.CreativePaste;
-import com.github.lunatrius.schematica.client.printer.Printer;
+import com.github.lunatrius.schematica.client.render.FrameRenderer;
 import com.github.lunatrius.schematica.client.render.SchematicRenderer;
 import com.github.lunatrius.schematica.client.render.SelectionRenderer;
 import com.github.lunatrius.schematica.config.ClientConfig;
@@ -39,10 +39,12 @@ final class ClientEvents {
         NeoForge.EVENT_BUS.addListener(ToolHandler::onScroll);
         NeoForge.EVENT_BUS.addListener(ToolHandler::onMovementInput);
         NeoForge.EVENT_BUS.addListener(ToolHandler::onRenderGui);
-        NeoForge.EVENT_BUS.addListener(Printer::onScreenOpening);
+        NeoForge.EVENT_BUS.addListener(FrameRenderer::onRenderStage);
         NeoForge.EVENT_BUS.addListener(CreativePaste::onServerTick);
         NeoForge.EVENT_BUS.addListener(CreativePaste::onServerStopping);
         Supplies.register();
+        StationClient.register();
+        FrameRenderer.register();
     }
 
     private static void onClientTick(final ClientTickEvent.Post event) {
@@ -54,8 +56,8 @@ final class ClientEvents {
         openOnPress(KeyBindings.CHESTS, ChestsScreen::new);
         while (KeyBindings.PRINTER_TOGGLE.consumeClick()) {
             final Minecraft minecraft = Minecraft.getInstance();
-            if (Printer.isEnabled() || CreativePaste.isRunning()) {
-                Printer.toggle();
+            if (CreativePaste.isRunning()) {
+                CreativePaste.cancel();
             } else if (minecraft.screen == null && minecraft.player != null) {
                 minecraft.setScreen(new PrintScreen()); // the same key starts it there
             }
@@ -66,7 +68,8 @@ final class ClientEvents {
         onPress(KeyBindings.RENDER_TOGGLE, Placement::toggleVisible);
         onPress(KeyBindings.MOVE_HERE, placement -> placement.moveTo(Minecraft.getInstance().player));
         onPress(KeyBindings.PICK_BLOCK, placement -> PreviewPicker.pickFar());
-        Printer.onTick();
+        StationClient.onTick();
+        FrameRenderer.onTick();
     }
 
     private static void openOnPress(final KeyMapping key, final Supplier<Screen> screen) {
@@ -97,6 +100,8 @@ final class ClientEvents {
         ClientSchematic.unload();
         AreaSelection.clear();
         Supplies.clear();
+        StationClient.clear();
+        FrameRenderer.clear();
     }
 
     private static void onChunkLoad(final ChunkEvent.Load event) {

@@ -1,6 +1,6 @@
 package com.github.lunatrius.schematica.client;
 
-import com.github.lunatrius.schematica.client.printer.Printer;
+
 import com.github.lunatrius.schematica.client.render.SchematicRenderer;
 import com.github.lunatrius.schematica.schematic.BlockSwaps;
 import com.github.lunatrius.schematica.schematic.Schematic;
@@ -138,7 +138,6 @@ public final class Placement {
             this.dimension = level == null ? null : level.dimension();
             this.origin = origin.immutable();
             SchematicRenderer.refresh();
-            Printer.restart();
         }
     }
 
@@ -179,7 +178,6 @@ public final class Placement {
     private void replace(final Schematic transformed) {
         this.schematic = transformed;
         SchematicRenderer.rebuild();
-        Printer.restart();
     }
 
     public void setLayerMode(final LayerMode layerMode) {

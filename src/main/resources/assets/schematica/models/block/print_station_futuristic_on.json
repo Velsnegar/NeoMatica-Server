@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "schematica:block/print_station_front_futuristic_on",
+    "side": "schematica:block/print_station_side_futuristic",
+    "top": "schematica:block/print_station_top_futuristic"
+  }
+}

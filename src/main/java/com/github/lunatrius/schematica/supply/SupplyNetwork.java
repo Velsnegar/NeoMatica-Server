@@ -28,17 +28,6 @@ public final class SupplyNetwork {
 
     private SupplyNetwork() {}
 
-    /** Links the chest, or unlinks it if it was linked. */
-    public record Toggle(BlockPos pos) implements CustomPacketPayload {
-        public static final Type<Toggle> TYPE = payloadType("supply_toggle");
-        static final StreamCodec<ByteBuf, Toggle> CODEC = BlockPos.STREAM_CODEC.map(Toggle::new, Toggle::pos);
-
-        @Override
-        public Type<Toggle> type() {
-            return TYPE;
-        }
-    }
-
     /** Asks for a {@link Status}. */
     public record Query() implements CustomPacketPayload {
         public static final Type<Query> TYPE = payloadType("supply_query");
@@ -50,18 +39,7 @@ public final class SupplyNetwork {
         }
     }
 
-    /** Asks for up to one stack to be moved into the player's inventory. */
-    public record Take(Item item) implements CustomPacketPayload {
-        public static final Type<Take> TYPE = payloadType("supply_take");
-        static final StreamCodec<RegistryFriendlyByteBuf, Take> CODEC = ITEM.map(Take::new, Take::item);
-
-        @Override
-        public Type<Take> type() {
-            return TYPE;
-        }
-    }
-
-    /** Asks to be teleported to a linked chest. */
+    /** Asks to be teleported to one of these chests. */
     public record Teleport(BlockPos pos) implements CustomPacketPayload {
         public static final Type<Teleport> TYPE = payloadType("supply_teleport");
         static final StreamCodec<ByteBuf, Teleport> CODEC = BlockPos.STREAM_CODEC.map(Teleport::new, Teleport::pos);
@@ -72,7 +50,7 @@ public final class SupplyNetwork {
         }
     }
 
-    /** The linked chests of this dimension, and what those in range contain. */
+    /** The chests on the cables of the player's stations in this dimension, and what they contain. */
     public record Status(List<BlockPos> chests, Map<Item, Integer> items) implements CustomPacketPayload {
         public static final Type<Status> TYPE = payloadType("supply_status");
         static final StreamCodec<RegistryFriendlyByteBuf, Status> CODEC = StreamCodec.composite(
@@ -90,10 +68,8 @@ public final class SupplyNetwork {
     }
 
     public static void register(final RegisterPayloadHandlersEvent event) {
-        event.registrar("1").optional()
-                .playToServer(Toggle.TYPE, Toggle.CODEC, (payload, context) -> SupplyChests.toggle((ServerPlayer) context.player(), payload.pos()))
+        event.registrar("2").optional()
                 .playToServer(Query.TYPE, Query.CODEC, (payload, context) -> SupplyChests.query((ServerPlayer) context.player()))
-                .playToServer(Take.TYPE, Take.CODEC, (payload, context) -> SupplyChests.take((ServerPlayer) context.player(), payload.item()))
                 .playToServer(Teleport.TYPE, Teleport.CODEC, (payload, context) -> SupplyChests.teleport((ServerPlayer) context.player(), payload.pos()))
                 .playToClient(Status.TYPE, Status.CODEC, (payload, context) -> statusHandler.accept(payload));
     }

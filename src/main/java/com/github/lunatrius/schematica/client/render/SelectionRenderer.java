@@ -2,7 +2,7 @@ package com.github.lunatrius.schematica.client.render;
 
 import com.github.lunatrius.schematica.client.AreaSelection;
 import com.github.lunatrius.schematica.client.AreaSelection.Part;
-import com.github.lunatrius.schematica.client.Supplies;
+
 import com.github.lunatrius.schematica.client.ToolHandler;
 import com.github.lunatrius.schematica.client.gui.SaveScreen;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -21,22 +21,13 @@ public final class SelectionRenderer {
     private SelectionRenderer() {}
 
     public static void onRenderStage(final RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES && ToolHandler.isActive()
-                && ToolHandler.getMode() == ToolHandler.Mode.LINK_CHESTS) {
-            SchematicRenderer.withCamera(event, () -> drawChests(event.getCamera().getPosition()));
-        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES
                 && (Minecraft.getInstance().screen instanceof SaveScreen
                     || ToolHandler.isActive() && ToolHandler.getMode() == ToolHandler.Mode.SELECT_AREA)) {
             SchematicRenderer.withCamera(event, () -> draw(event.getCamera().getPosition()));
         }
     }
 
-    private static void drawChests(final Vec3 camera) {
-        final MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        for (final BlockPos pos : Supplies.getChests()) {
-            box(buffers, new AABB(pos).inflate(0.01).move(camera.reverse()), 0.2F, 1, 0.3F, 0.3F);
-        }
-    }
 
     private static void draw(final Vec3 camera) {
         final MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();

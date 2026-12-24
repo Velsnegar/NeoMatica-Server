@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["IRI", "RPR", "IRI"],
+  "key": { "I": { "tag": "c:ingots/iron" }, "R": { "tag": "c:dusts/redstone" }, "P": { "item": "minecraft:piston" } },
+  "result": { "id": "schematica:speed_upgrade_1", "count": 1 }
+}

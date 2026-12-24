@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [" B ", "BUB", "NB "],
+  "key": { "B": { "tag": "c:storage_blocks/redstone" }, "N": { "tag": "c:ingots/netherite" }, "U": { "item": "schematica:speed_upgrade_4" } },
+  "result": { "id": "schematica:speed_upgrade_5", "count": 1 }
+}

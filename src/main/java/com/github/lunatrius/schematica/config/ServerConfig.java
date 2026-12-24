@@ -2,6 +2,9 @@ package com.github.lunatrius.schematica.config;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Per-world settings that let a server restrict its players. */
 public final class ServerConfig {
     private static final String LANG = "schematica.config.";
@@ -16,14 +19,50 @@ public final class ServerConfig {
     public static final ModConfigSpec.BooleanValue LOAD_ENABLED = BUILDER
             .comment("Allow players to load schematics.")
             .translation(LANG + "loadEnabled").define("loadEnabled", true);
-    public static final ModConfigSpec.BooleanValue SUPPLY_ENABLED = BUILDER
-            .comment("Allow players to link chests that supply the printer.")
-            .translation(LANG + "supplyEnabled").define("supplyEnabled", true);
-    public static final ModConfigSpec.IntValue SUPPLY_RANGE = BUILDER
-            .comment("How far from a linked chest the printer can still use it, in blocks.")
-            .translation(LANG + "supplyRange").defineInRange("supplyRange", 64, 4, 256);
+    public static final ModConfigSpec.IntValue HEAT_PER_BLOCK = BUILDER
+            .comment("Heat used for each printed block, in ticks of a furnace. Coal burns for 1600 and a lava bucket for 20000.")
+            .translation(LANG + "heatPerBlock").defineInRange("heatPerBlock", 20, 0, 20000);
+    public static final ModConfigSpec.IntValue PRINT_RANGE = BUILDER
+            .comment("How far from the station it may build, in blocks.")
+            .translation(LANG + "printRange").defineInRange("printRange", 512, 16, 10000);
+    public static final ModConfigSpec.IntValue MAX_VOLUME = BUILDER
+            .comment("The largest schematic a station accepts, as width x height x length.")
+            .translation(LANG + "maxVolume").defineInRange("maxVolume", 16_000_000, 1000, 100_000_000);
+    public static final ModConfigSpec.BooleanValue KEEP_LOADED = BUILDER
+            .comment("While it prints, a station keeps the chunks it needs loaded, even when no player is near.")
+            .translation(LANG + "keepLoaded").define("keepLoaded", true);
+    public static final ModConfigSpec.IntValue MAX_CABLES = BUILDER
+            .comment("How many cables one station can use.")
+            .translation(LANG + "maxCables").defineInRange("maxCables", 1024, 16, 8192);
+    /** Blocks per second without an upgrade and with each of the five. */
+    private static final List<ModConfigSpec.IntValue> SPEEDS;
+
+    static {
+        BUILDER.comment("Blocks per second.").translation(LANG + "category.speed").push("speed");
+        final int[] defaults = { 2, 4, 8, 16, 32, 64 };
+        final List<ModConfigSpec.IntValue> speeds = new ArrayList<>();
+        for (int level = 0; level < defaults.length; level++) {
+            speeds.add(BUILDER.comment(level == 0 ? "Without an upgrade." : "With speed upgrade " + level + ".")
+                    .translation(LANG + "speed" + level).defineInRange("speed" + level, defaults[level], 1, 1000));
+        }
+        SPEEDS = List.copyOf(speeds);
+        BUILDER.pop();
+    }
 
     public static final ModConfigSpec SPEC = BUILDER.build();
+
+    /** Faster stations burn more for each block, not only more blocks in the same time. */
+    private static final double[] HEAT_FACTORS = { 1, 1.2, 1.5, 2, 2.5, 3 };
+
+    /** @param level of the upgrade, or 0 */
+    public static int heatPerBlock(final int level) {
+        return (int) Math.ceil(HEAT_PER_BLOCK.get() * HEAT_FACTORS[level]);
+    }
+
+    /** @param level of the upgrade, or 0 */
+    public static int blocksPerSecond(final int level) {
+        return SPEEDS.get(level).get();
+    }
 
     private ServerConfig() {}
 }

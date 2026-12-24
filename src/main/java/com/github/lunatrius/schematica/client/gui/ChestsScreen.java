@@ -1,7 +1,7 @@
 package com.github.lunatrius.schematica.client.gui;
 
 import com.github.lunatrius.schematica.client.Supplies;
-import com.github.lunatrius.schematica.config.ServerConfig;
+
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Comparator;
 import java.util.List;
 
-/** Where the chests linked to the printer are, the nearest first. */
+/** Where the chests on the cables of the player's stations are, the nearest first. */
 public class ChestsScreen extends ModScreen {
     private static final int REFRESH_TICKS = 20;
     /** Clockwise from the south, like the rotation of the player. */
@@ -61,7 +61,7 @@ public class ChestsScreen extends ModScreen {
                     this.x + 10, this.y + 12, this.w - 20, Ui.DIM);
         }
         if (available) {
-            Ui.text(graphics, this.font, Component.translatable("schematica.gui.chestshint", ServerConfig.SUPPLY_RANGE.get()), this.x, bottom() - 9, this.w, Ui.DIM);
+            Ui.text(graphics, this.font, Component.translatable("schematica.gui.chestshint"), this.x, bottom() - 9, this.w, Ui.DIM);
         }
     }
 
@@ -116,13 +116,13 @@ public class ChestsScreen extends ModScreen {
             }
 
             final double distance = distance(this.pos);
-            final boolean inRange = distance <= ServerConfig.SUPPLY_RANGE.get();
+
             final Component away = Component.translatable("schematica.gui.chestdistance", Ui.number(Math.round(distance)));
             final Component way = Component.translatable("schematica.gui.direction." + direction(ChestsScreen.this.minecraft.player.position(), this.pos));
             final int right = left + width - 28;
             this.teleport.setPosition(left + width - 21, top);
             this.teleport.render(graphics, mouseX, mouseY, partialTick);
-            graphics.drawString(font, away, right - font.width(away), top + 1, inRange ? Ui.GREEN : Ui.YELLOW);
+            graphics.drawString(font, away, right - font.width(away), top + 1, Ui.TEXT);
             graphics.drawString(font, way, right - font.width(way), top + 11, Ui.DIM);
 
             final int space = width - 55 - Math.max(font.width(away), font.width(way));
