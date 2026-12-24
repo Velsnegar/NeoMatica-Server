@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north,skin=industrial": { "model": "schematica:block/rotation_hitch" },
+    "facing=south,skin=industrial": { "model": "schematica:block/rotation_hitch", "y": 180 },
+    "facing=west,skin=industrial": { "model": "schematica:block/rotation_hitch", "y": 270 },
+    "facing=east,skin=industrial": { "model": "schematica:block/rotation_hitch", "y": 90 },
+    "facing=up,skin=industrial": { "model": "schematica:block/rotation_hitch", "x": 270 },
+    "facing=down,skin=industrial": { "model": "schematica:block/rotation_hitch", "x": 90 },
+    "facing=north,skin=futuristic": { "model": "schematica:block/rotation_hitch_futuristic" },
+    "facing=south,skin=futuristic": { "model": "schematica:block/rotation_hitch_futuristic", "y": 180 },
+    "facing=west,skin=futuristic": { "model": "schematica:block/rotation_hitch_futuristic", "y": 270 },
+    "facing=east,skin=futuristic": { "model": "schematica:block/rotation_hitch_futuristic", "y": 90 },
+    "facing=up,skin=futuristic": { "model": "schematica:block/rotation_hitch_futuristic", "x": 270 },
+    "facing=down,skin=futuristic": { "model": "schematica:block/rotation_hitch_futuristic", "x": 90 }
+  }
+}

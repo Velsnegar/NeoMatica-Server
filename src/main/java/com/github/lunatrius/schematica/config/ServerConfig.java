@@ -22,6 +22,9 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue HEAT_PER_BLOCK = BUILDER
             .comment("Heat used for each printed block, in ticks of a furnace. Coal burns for 1600 and a lava bucket for 20000.")
             .translation(LANG + "heatPerBlock").defineInRange("heatPerBlock", 20, 0, 20000);
+    public static final ModConfigSpec.IntValue STRESS_PER_RPM = BUILDER
+            .comment("With Create: the stress of a rotation hitch for each RPM without an upgrade. The upgrades raise it to 1.5, 2, 3, 4 and 6 times as much.")
+            .translation(LANG + "stressPerRpm").defineInRange("stressPerRpm", 4, 0, 10000);
     public static final ModConfigSpec.IntValue PRINT_RANGE = BUILDER
             .comment("How far from the station it may build, in blocks.")
             .translation(LANG + "printRange").defineInRange("printRange", 512, 16, 10000);
@@ -53,6 +56,15 @@ public final class ServerConfig {
 
     /** Faster stations burn more for each block, not only more blocks in the same time. */
     private static final double[] HEAT_FACTORS = { 1, 1.2, 1.5, 2, 2.5, 3 };
+
+    private static final float[] STRESS_FACTORS = { 1, 1.5F, 2, 3, 4, 6 };
+    /** Without an upgrade and with each of them. */
+    public static final int LEVELS = STRESS_FACTORS.length;
+
+    /** What a hitch asks of the network of Create for each RPM. */
+    public static float stress(final int level) {
+        return (SPEC.isLoaded() ? STRESS_PER_RPM.get() : STRESS_PER_RPM.getDefault()) * STRESS_FACTORS[level];
+    }
 
     /** @param level of the upgrade, or 0 */
     public static int heatPerBlock(final int level) {

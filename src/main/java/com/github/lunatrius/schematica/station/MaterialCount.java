@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.BaseRailBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashMap;
@@ -19,7 +20,7 @@ final class MaterialCount {
 
     private final PrintJob job;
     private final Map<BlockState, BlockState> expected = new IdentityHashMap<>();
-    private final Map<BlockState, Map<Item, Integer>> costs = new IdentityHashMap<>();
+
     /** Rails are in the order twice. */
     private final IntSet rails = new IntOpenHashSet();
     private Map<Item, Integer> result = Map.of();
@@ -56,9 +57,10 @@ final class MaterialCount {
         final BlockState original = this.job.data.getBlockState(index);
         final BlockState state = this.expected.computeIfAbsent(original, key -> StationRules.withoutExtras(PrintRules.target(key)));
         final BlockPos pos = this.job.data.position(index).offset(this.job.origin);
-        if (level.isLoaded(pos) && StationRules.isDone(state, level.getBlockState(pos)) || state.getBlock() instanceof BaseRailBlock && !this.rails.add(index)) {
+        final BlockState current = level.isLoaded(pos) ? level.getBlockState(pos) : Blocks.AIR.defaultBlockState();
+        if (StationRules.isDone(state, current) || state.getBlock() instanceof BaseRailBlock && !this.rails.add(index)) {
             return;
         }
-        this.costs.computeIfAbsent(state, StationRules::cost).forEach((item, count) -> this.counting.merge(item, count, Integer::sum));
+        StationRules.cost(state, current).forEach((item, count) -> this.counting.merge(item, count, Integer::sum));
     }
 }

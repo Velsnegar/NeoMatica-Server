@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -50,6 +51,9 @@ public final class StationContent {
     public static final DeferredItem<WrenchItem> WRENCH = ITEMS.registerItem("wrench", WrenchItem::new, new Item.Properties().stacksTo(1));
     public static final List<DeferredItem<UpgradeItem>> UPGRADES;
 
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = TABS.register("main",
+            () -> CreativeModeTab.builder().title(Component.literal("NeoMatica")).icon(StationContent::icon).displayItems((parameters, output) -> showItems(output)).build());
+
     static {
         final List<DeferredItem<UpgradeItem>> upgrades = new ArrayList<>();
         for (int i = 1; i <= UpgradeItem.LEVELS; i++) {
@@ -80,14 +84,18 @@ public final class StationContent {
 
     private StationContent() {}
 
+    private static ItemStack icon() {
+        return STATION_ITEM.toStack();
+    }
+
+    private static void showItems(final CreativeModeTab.Output output) {
+        output.accept(STATION_ITEM);
+        output.accept(CABLE_ITEM);
+        output.accept(WRENCH);
+        UPGRADES.forEach(output::accept);
+    }
+
     public static void register(final IEventBus modBus) {
-        TABS.register("main", () -> CreativeModeTab.builder().title(Component.literal("NeoMatica")).icon(() -> STATION_ITEM.get().getDefaultInstance())
-                .displayItems((parameters, output) -> {
-                    output.accept(STATION_ITEM);
-                    output.accept(CABLE_ITEM);
-                    output.accept(WRENCH);
-                    UPGRADES.forEach(output::accept);
-                }).build());
         for (final DeferredRegister<?> register : List.of(BLOCKS, ITEMS, BLOCK_ENTITIES, MENUS, TABS, COMPONENTS)) {
             register.register(modBus);
         }

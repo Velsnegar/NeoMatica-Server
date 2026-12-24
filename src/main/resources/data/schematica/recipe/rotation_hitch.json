@@ -1,0 +1,8 @@
+{
+  "neoforge:conditions": [ { "type": "neoforge:mod_loaded", "modid": "create" } ],
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["S", "C", "P"],
+  "key": { "S": { "item": "create:shaft" }, "C": { "item": "create:andesite_casing" }, "P": { "item": "schematica:print_cable" } },
+  "result": { "id": "schematica:rotation_hitch", "count": 1 }
+}

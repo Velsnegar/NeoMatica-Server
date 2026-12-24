@@ -34,16 +34,18 @@ import java.util.Set;
  * that was just broken can never give anything.
  *
  * @param chests one position for each inventory
+ * @param drives turned by another mod; these may also stand right beside the station
  * @param conflict another station on the same cables
  */
-record CableNetwork(List<BlockPos> cables, List<BlockPos> chests, List<BlockPos> heatSources, @Nullable BlockPos conflict, boolean tooLarge, Set<Long> chunks) {
-    static final CableNetwork EMPTY = new CableNetwork(List.of(), List.of(), List.of(), null, false, Set.of());
+record CableNetwork(List<BlockPos> cables, List<BlockPos> chests, List<BlockPos> heatSources, List<BlockPos> drives, @Nullable BlockPos conflict, boolean tooLarge, Set<Long> chunks) {
+    static final CableNetwork EMPTY = new CableNetwork(List.of(), List.of(), List.of(), List.of(), null, false, Set.of());
 
     static CableNetwork scan(final ServerLevel level, final BlockPos station) {
         final int limit = ServerConfig.MAX_CABLES.get();
         final Set<BlockPos> seen = new HashSet<>();
         final Set<BlockPos> chests = new LinkedHashSet<>();
         final List<BlockPos> heatSources = new ArrayList<>();
+        final List<BlockPos> drives = new ArrayList<>();
         final Set<Long> chunks = new HashSet<>();
         final Deque<BlockPos> open = new ArrayDeque<>();
         BlockPos conflict = null;
@@ -59,6 +61,14 @@ record CableNetwork(List<BlockPos> cables, List<BlockPos> chests, List<BlockPos>
                 }
                 final BlockState state = level.getBlockState(pos);
                 final boolean cable = state.getBlock() instanceof CableBlock;
+                if (state.getBlock() instanceof Drive drive) {
+                    if (drive.hasPlug(state, direction.getOpposite())) {
+                        seen.add(pos);
+                        drives.add(pos);
+                        chunks.add(net.minecraft.world.level.ChunkPos.asLong(pos));
+                    }
+                    continue;
+                }
                 if (from.equals(station) && !cable) {
                     continue; // only cables connect, not what happens to stand beside the station
                 }
@@ -66,7 +76,7 @@ record CableNetwork(List<BlockPos> cables, List<BlockPos> chests, List<BlockPos>
                 if (cable) {
                     cables.add(pos);
                     if (cables.size() > limit) {
-                        return new CableNetwork(cables, List.of(), List.of(), conflict, true, chunks);
+                        return new CableNetwork(cables, List.of(), List.of(), List.of(), conflict, true, chunks);
                     }
                     chunks.add(net.minecraft.world.level.ChunkPos.asLong(pos));
                     open.add(pos);
@@ -81,16 +91,19 @@ record CableNetwork(List<BlockPos> cables, List<BlockPos> chests, List<BlockPos>
                 }
             }
         }
-        return new CableNetwork(cables, List.copyOf(chests), heatSources, conflict, false, chunks);
+        return new CableNetwork(cables, List.copyOf(chests), heatSources, drives, conflict, false, chunks);
     }
 
     /** Whether this block belongs to the station, which must not take its own chests and furnaces apart. */
     boolean contains(final Level level, final BlockPos pos) {
-        return this.heatSources.contains(pos) || this.chests.contains(Collections.min(halves(level, pos)));
+        return this.heatSources.contains(pos) || this.drives.contains(pos) || this.chests.contains(Collections.min(halves(level, pos)));
     }
 
-    /** Whether a cable shows a connection to this block. */
-    static boolean connects(final Level level, final BlockPos pos, final BlockState state) {
+    /** Whether a cable on that side of the block shows a connection to it. */
+    static boolean connects(final Level level, final BlockPos pos, final BlockState state, final Direction side) {
+        if (state.getBlock() instanceof Drive drive) {
+            return drive.hasPlug(state, side);
+        }
         return state.getBlock() instanceof CableBlock || state.getBlock() instanceof StationBlock
                 || HeatSource.find(level, pos, state).isPresent() || state.hasBlockEntity() && handler(level, pos) != null;
     }

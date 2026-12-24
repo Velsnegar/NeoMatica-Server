@@ -1,0 +1,5 @@
+{
+  "neoforge:conditions": [ { "type": "neoforge:mod_loaded", "modid": "create" } ],
+  "type": "minecraft:block",
+  "pools": [ { "rolls": 1, "conditions": [ { "condition": "minecraft:survives_explosion" } ], "entries": [ { "type": "minecraft:item", "name": "schematica:rotation_hitch" } ] } ]
+}

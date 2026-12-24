@@ -1,1 +1,1 @@
-{ "values": ["schematica:print_station", "schematica:print_cable"] }
+{ "values": ["schematica:print_station", "schematica:print_cable", { "id": "schematica:rotation_hitch", "required": false }] }

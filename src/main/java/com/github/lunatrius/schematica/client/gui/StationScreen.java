@@ -6,6 +6,7 @@ import com.github.lunatrius.schematica.client.Placement;
 import com.github.lunatrius.schematica.client.StationClient;
 import com.github.lunatrius.schematica.schematic.ReplaceMode;
 import com.github.lunatrius.schematica.station.Light;
+import com.github.lunatrius.schematica.station.Drive;
 import com.github.lunatrius.schematica.station.StationMenu;
 import com.github.lunatrius.schematica.station.StationMenu.Action;
 import com.github.lunatrius.schematica.station.StationNetwork;
@@ -268,9 +269,19 @@ public class StationScreen extends AbstractContainerScreen<StationMenu> {
             final int percent = (int) (100L * status.done() / status.total());
             graphics.drawCenteredString(this.font, percent + "%  (" + Ui.number(status.done()) + " / " + Ui.number(status.total()) + ")", LEFT + width / 2, 65, Ui.TEXT);
         }
-        Ui.text(graphics, this.font, status.freeFuel() ? Component.translatable("schematica.station.network.creative", status.chests())
-                : Component.translatable("schematica.station.network", status.chests(), status.heatSources(), Ui.number(status.blocksOfHeat())), LEFT, 79, width,
-                status.freeFuel() ? Ui.YELLOW : Ui.DIM);
+        Ui.text(graphics, this.font, supply(status), LEFT, 79, width,
+                status.freeFuel() || status.drive() == Drive.State.STOPPED ? Ui.YELLOW : status.drive() == Drive.State.TURNING ? Ui.GREEN : Ui.DIM);
+    }
+
+    private static Component supply(final Status status) {
+        if (status.freeFuel()) {
+            return Component.translatable("schematica.station.network.creative", status.chests());
+        }
+        return switch (status.drive()) {
+            case NONE -> Component.translatable("schematica.station.network", status.chests(), status.heatSources(), Ui.number(status.blocksOfHeat()));
+            case STOPPED -> Component.translatable("schematica.station.network.stopped", status.chests(), Ui.number(status.blocksOfHeat()));
+            case TURNING -> Component.translatable("schematica.station.network.turning", status.chests());
+        };
     }
 
     private Component detail(final Status status) {
@@ -280,6 +291,7 @@ public class StationScreen extends AbstractContainerScreen<StationMenu> {
             case IDLE -> ClientSchematic.get() == null ? Component.translatable(key + ".none") : Component.translatable(key, ClientSchematic.get().getName());
             case PRINTING, CLEARING, LOADING, PAUSED -> status.skipped() == 0 ? Component.literal(status.name())
                     : Component.translatable("schematica.station.skipped", status.name(), status.skipped());
+            case NO_FUEL -> Component.translatable(status.drive() == Drive.State.NONE ? key : key + ".drive");
             case NO_MATERIAL -> Component.translatable(key, status.item().getDescription(), at);
             default -> Component.translatable(key, at);
         };

@@ -20,8 +20,10 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 
 import javax.annotation.Nullable;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,6 +58,23 @@ final class StationRules {
         return state;
     }
 
+    /** With a bucket of water for a block that has some in it, unless there is water already. */
+    static Map<Item, Integer> cost(final BlockState state, final BlockState current) {
+        final Map<Item, Integer> cost = cost(state);
+        if (cost.isEmpty() || state.getBlock() instanceof LiquidBlock || !isWater(state) || isWater(current)) {
+            return cost;
+        }
+        final Map<Item, Integer> withWater = new HashMap<>(cost);
+        withWater.merge(Items.WATER_BUCKET, 1, Integer::sum);
+        return withWater;
+    }
+
+    private static boolean isWater(final BlockState state) {
+        final FluidState fluid = state.getFluidState();
+        return fluid.isSource() && fluid.is(Fluids.WATER);
+    }
+
+    /** The block itself, without the water in it. */
     static Map<Item, Integer> cost(final BlockState state) {
         if (state.getBlock() instanceof LiquidBlock) {
             final Item bucket = state.getFluidState().getType().getBucket();

@@ -97,14 +97,15 @@ public class CableBlock extends Block implements SimpleWaterloggedBlock {
         for (final Direction direction : Direction.values()) {
             final BlockPos neighbour = pos.relative(direction);
             if (level.isLoaded(neighbour)) {
-                state = state.setValue(ENDS.get(direction), end(level, neighbour, level.getBlockState(neighbour)));
+                state = state.setValue(ENDS.get(direction), end(level, neighbour, level.getBlockState(neighbour), direction));
             }
         }
         return state;
     }
 
-    private static CableEnd end(final Level level, final BlockPos pos, final BlockState neighbour) {
-        return neighbour.getBlock() instanceof CableBlock ? CableEnd.CABLE : CableNetwork.connects(level, pos, neighbour) ? CableEnd.FLANGE : CableEnd.NONE;
+    private static CableEnd end(final Level level, final BlockPos pos, final BlockState neighbour, final Direction direction) {
+        return neighbour.getBlock() instanceof CableBlock ? CableEnd.CABLE
+                : CableNetwork.connects(level, pos, neighbour, direction.getOpposite()) ? CableEnd.FLANGE : CableEnd.NONE;
     }
 
     @Override
@@ -113,7 +114,7 @@ public class CableBlock extends Block implements SimpleWaterloggedBlock {
         if (state.getValue(WATERLOGGED)) {
             accessor.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(accessor));
         }
-        return accessor instanceof Level level ? state.setValue(ENDS.get(direction), end(level, neighbourPos, neighbour)) : state;
+        return accessor instanceof Level level ? state.setValue(ENDS.get(direction), end(level, neighbourPos, neighbour, direction)) : state;
     }
 
     @Override

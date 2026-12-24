@@ -20,6 +20,10 @@ In survival mode and on servers, a Printing Station builds the hologram by itsel
 - Join it with print cables to the chests with the materials. The Chests tab shows them.
 - It burns fuel for each block: first its own, then that of furnaces on its cables. A hot blaze burner of Create works as well.
   As long as the player who started the print is in creative mode, it needs no fuel, but always the materials.
+- With Create installed, a Rotation Hitch replaces the fuel. Put its back against the station or a cable, and a shaft at its
+  front. It needs medium speed (30 RPM by default), and more force with each upgrade: from 4 to 24 stress units for each RPM.
+  When it stops or the network is overstressed, the station burns fuel again.
+- Blocks with water in them cost a bucket of water, unless there is water in that place already. The empty bucket comes back.
 - When something is in the way or missing, it waits: green means printing, yellow that it needs something, red that a cable or
   chest is missing or that two stations share cables. It can also leave out everything that is missing.
 - It only breaks blocks if you choose one of the modes that replace them. What they drop goes into the chests.
@@ -29,7 +33,7 @@ In survival mode and on servers, a Printing Station builds the hologram by itsel
 - A button changes the station, its cables and the frame between the industrial and the futuristic look.
 
 The Printing Wrench selects areas and moves the schematic. Sneak and right-click with it, or with a wrench of another mod, to
-take off a station or a cable.
+take off a station, a cable or a hitch.
 
 See `NOTICE.md` for credits and licenses.
 

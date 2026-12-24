@@ -1,0 +1,10 @@
+{
+  "neoforge:conditions": [ { "type": "neoforge:mod_loaded", "modid": "create" } ],
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_material": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [ { "items": "schematica:print_cable" } ] } },
+    "has_the_recipe": { "trigger": "minecraft:recipe_unlocked", "conditions": { "recipe": "schematica:rotation_hitch" } }
+  },
+  "requirements": [ [ "has_the_recipe", "has_material" ] ],
+  "rewards": { "recipes": [ "schematica:rotation_hitch" ] }
+}

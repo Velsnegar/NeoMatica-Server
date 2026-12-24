@@ -20,7 +20,7 @@ public final class WrenchUse {
     }
 
     public static boolean canTakeOff(final BlockState state) {
-        return state.getBlock() instanceof StationBlock || state.getBlock() instanceof CableBlock;
+        return state.getBlock() instanceof StationBlock || state.getBlock() instanceof CableBlock || state.getBlock() instanceof Drive;
     }
 
     /** Before the block or another mod gets to see the click. */

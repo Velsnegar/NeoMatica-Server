@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.neoforged.fml.ModList;
 
 import java.util.List;
 
@@ -32,6 +33,9 @@ public class UpgradeItem extends Item {
             tooltip.add(Component.translatable("schematica.station.speed", ServerConfig.blocksPerSecond(this.level)).withStyle(ChatFormatting.GRAY));
             if (ServerConfig.HEAT_PER_BLOCK.get() > 0) {
                 tooltip.add(Component.translatable("schematica.station.percoal", COAL_TICKS / ServerConfig.heatPerBlock(this.level)).withStyle(ChatFormatting.GRAY));
+            }
+            if (ModList.get().isLoaded("create")) {
+                tooltip.add(Component.translatable("schematica.station.stress", (int) ServerConfig.stress(this.level)).withStyle(ChatFormatting.GRAY));
             }
         }
     }

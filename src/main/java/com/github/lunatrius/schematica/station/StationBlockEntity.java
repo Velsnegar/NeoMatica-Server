@@ -54,6 +54,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /** Builds a schematic block by block, with the items and the fuel it reaches through its cables. */
 public class StationBlockEntity extends BlockEntity implements MenuProvider {
@@ -258,6 +259,9 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
             this.networkVersion = Stations.getNetworkVersion();
             this.network = CableNetwork.scan(level(), this.worldPosition);
             showOnCables(changed);
+            if (this.network.conflict() == null) {
+                this.network.drives().forEach(pos -> eachDrive(pos, drive -> drive.setLoad(this.level, pos, level(this.items))));
+            }
         }
         if (this.job != null && !this.job.isReady()) {
             readFile();
@@ -500,17 +504,18 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
             this.job.skipped++;
             return null;
         }
-        final Map<Item, Integer> cost = StationRules.cost(expected);
+
         final BlockPos otherLocal = PrintRules.isSecondHalf(original) ? null : PrintRules.otherHalf(local, original);
         final BlockState other = StationRules.companion(data, otherLocal);
         final BlockPos otherPos = other == null ? null : otherLocal.offset(this.job.origin);
         for (final BlockPos needed : StationRules.positions(pos, otherPos)) {
-            if (!isReady(needed, cost)) {
+            if (!isReady(needed, StationRules.cost(expected))) {
                 return StationStatus.NOT_LOADED;
             }
         }
 
         final BlockState current = world.getBlockState(pos);
+        final Map<Item, Integer> cost = StationRules.cost(expected, current);
         final FakePlayer player = FakePlayerFactory.get(world, new GameProfile(this.job.player, this.job.playerName));
         if (StationRules.isBentRail(expected, current)) {
             if (!isProtected(player, List.of(pos))) {
@@ -643,7 +648,22 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     private int heatNeeded() {
-        return isFuelFree() || isHeated() ? 0 : heatPerBlock();
+        return isFuelFree() || driveState() == Drive.State.TURNING || isHeated() ? 0 : heatPerBlock();
+    }
+
+    private void eachDrive(final BlockPos pos, final Consumer<Drive> action) {
+        if (this.level.isLoaded(pos) && this.level.getBlockState(pos).getBlock() instanceof Drive drive) {
+            action.accept(drive);
+        }
+    }
+
+    private Drive.State driveState() {
+        for (final BlockPos pos : this.network.drives()) {
+            if (this.level.isLoaded(pos) && this.level.getBlockState(pos).getBlock() instanceof Drive drive && drive.isTurning(this.level, pos)) {
+                return Drive.State.TURNING;
+            }
+        }
+        return this.network.drives().isEmpty() ? Drive.State.NONE : Drive.State.STOPPED;
     }
 
     /** Only as long as the player who started the print is in creative mode. Material is needed all the same. */
@@ -705,7 +725,7 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
 
     private boolean hasAnyHeat() {
         final ServerLevel world = level();
-        return isFuelFree() || this.heat >= heatPerBlock() || hasOwnFuel() || isBesideFire() || this.network.heatSources().stream()
+        return isFuelFree() || driveState() == Drive.State.TURNING || this.heat >= heatPerBlock() || hasOwnFuel() || isBesideFire() || this.network.heatSources().stream()
                 .anyMatch(pos -> world.isLoaded(pos) && HeatSource.find(world, pos, world.getBlockState(pos)).filter(source -> !source.peekFuel(world, pos).isEmpty()).isPresent());
     }
 
@@ -782,6 +802,12 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
                 this.level.setBlock(pos, CableBlock.connected(this.level, pos, state).setValue(StationBlock.SKIN, skin), FLAGS);
             }
         }
+        for (final BlockPos pos : this.network.drives()) {
+            final BlockState state = this.level.getBlockState(pos);
+            if (state.getBlock() instanceof Drive && state.hasProperty(StationBlock.SKIN) && state.getValue(StationBlock.SKIN) != skin) {
+                this.level.setBlock(pos, state.setValue(StationBlock.SKIN, skin), FLAGS);
+            }
+        }
     }
 
     private void showLight() {
@@ -826,7 +852,7 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
                 this.status == StationStatus.NO_MATERIAL ? this.missing : Items.AIR, ready ? this.job.cursor : 0, ready ? this.job.order.length : 0,
                 this.job == null ? 0 : this.job.skipped, perBlock == 0 ? 0 : this.heat / perBlock,
                 ServerConfig.blocksPerSecond(level(this.items)), this.network.cables().size(), this.network.chests().size(), this.network.heatSources().size(),
-                this.mode, this.protect, this.job != null && this.job.skipping, isFuelFree());
+                this.mode, this.protect, this.job != null && this.job.skipping, isFuelFree(), driveState());
     }
 
     void countMaterials() {
