@@ -120,7 +120,7 @@ public class CableBlock extends Block implements SimpleWaterloggedBlock {
     @Override
     protected void onPlace(final BlockState state, final Level level, final BlockPos pos, final BlockState old, final boolean moved) {
         if (!old.is(this)) {
-            Stations.networkChanged(level);
+            Stations.networkChanged(level, pos);
         }
         super.onPlace(state, level, pos, old, moved);
     }
@@ -128,7 +128,7 @@ public class CableBlock extends Block implements SimpleWaterloggedBlock {
     @Override
     protected void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState next, final boolean moved) {
         if (!next.is(this)) {
-            Stations.networkChanged(level);
+            Stations.networkChanged(level, pos);
         }
         super.onRemove(state, level, pos, next, moved);
     }
@@ -136,7 +136,7 @@ public class CableBlock extends Block implements SimpleWaterloggedBlock {
     /** A chest was placed or broken beside it. */
     @Override
     protected void neighborChanged(final BlockState state, final Level level, final BlockPos pos, final Block block, final BlockPos from, final boolean moved) {
-        Stations.networkChanged(level);
+        Stations.networkChanged(level, pos);
         super.neighborChanged(state, level, pos, block, from, moved);
     }
 

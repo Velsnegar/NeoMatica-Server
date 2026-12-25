@@ -25,7 +25,7 @@ public interface Drive {
     void setLoad(Level level, BlockPos pos, int upgrade);
 
     /** To be called when such a block appears, disappears or turns to another side. */
-    static void changed(final Level level) {
-        Stations.networkChanged(level);
+    static void changed(final Level level, final BlockPos pos) {
+        Stations.networkChanged(level, pos);
     }
 }

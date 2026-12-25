@@ -108,7 +108,7 @@ public class HitchBlock extends DirectionalKineticBlock implements IBE<HitchBloc
     public void onPlace(final BlockState state, final Level level, final BlockPos pos, final BlockState old, final boolean moved) {
         super.onPlace(state, level, pos, old, moved);
         if (!old.is(this) || old.getValue(FACING) != state.getValue(FACING)) {
-            Drive.changed(level);
+            Drive.changed(level, pos);
         }
     }
 
@@ -116,7 +116,7 @@ public class HitchBlock extends DirectionalKineticBlock implements IBE<HitchBloc
     public void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState next, final boolean moved) {
         super.onRemove(state, level, pos, next, moved);
         if (!next.is(this)) {
-            Drive.changed(level);
+            Drive.changed(level, pos);
         }
     }
 

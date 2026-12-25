@@ -1,11 +1,13 @@
 package com.github.lunatrius.schematica.station;
 
+import com.mojang.authlib.GameProfile;
 import com.github.lunatrius.schematica.Schematica;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
 
 import javax.annotation.Nullable;
@@ -13,6 +15,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -37,8 +41,9 @@ final class PrintJob {
     final BlockPos origin;
     final UUID player;
     final String playerName;
-    /** Started by a player in creative mode, so it needs neither items nor fuel. */
-
+    final GameProfile profile;
+    /** The block to place for each one of the schematic. */
+    final Map<BlockState, BlockState> targets = new IdentityHashMap<>();
     /** Whether that player could place command blocks. */
     final boolean operator;
     /** How many places of the order are done. */
@@ -69,7 +74,7 @@ final class PrintJob {
         this.origin = origin;
         this.player = player;
         this.playerName = playerName;
-
+        this.profile = new GameProfile(player, playerName);
         this.operator = operator;
     }
 

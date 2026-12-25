@@ -99,7 +99,7 @@ public class StationBlock extends BaseEntityBlock {
     @Override
     protected void onPlace(final BlockState state, final Level level, final BlockPos pos, final BlockState old, final boolean moved) {
         if (!old.is(this)) {
-            Stations.networkChanged(level);
+            Stations.networkChanged(level, pos);
         }
         super.onPlace(state, level, pos, old, moved);
     }
@@ -107,7 +107,7 @@ public class StationBlock extends BaseEntityBlock {
     @Override
     protected void onRemove(final BlockState state, final Level level, final BlockPos pos, final BlockState next, final boolean moved) {
         if (!next.is(this)) {
-            Stations.networkChanged(level);
+            Stations.networkChanged(level, pos);
             if (level.getBlockEntity(pos) instanceof StationBlockEntity station) {
                 station.onBroken();
             }
