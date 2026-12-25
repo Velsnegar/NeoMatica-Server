@@ -66,9 +66,11 @@ public class Schematic {
     }
 
     public boolean isInside(final BlockPos pos) {
-        return pos.getX() >= 0 && pos.getX() < this.width
-                && pos.getY() >= 0 && pos.getY() < this.height
-                && pos.getZ() >= 0 && pos.getZ() < this.length;
+        return isInside(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    public boolean isInside(final int x, final int y, final int z) {
+        return x >= 0 && x < this.width && y >= 0 && y < this.height && z >= 0 && z < this.length;
     }
 
     int index(final BlockPos pos) {
@@ -77,6 +79,10 @@ public class Schematic {
 
     public BlockState getBlockState(final BlockPos pos) {
         return isInside(pos) ? this.blocks[index(pos)] : Blocks.AIR.defaultBlockState();
+    }
+
+    public BlockState getBlockState(final int x, final int y, final int z) {
+        return isInside(x, y, z) ? this.blocks[x + (y * this.length + z) * this.width] : Blocks.AIR.defaultBlockState();
     }
 
     public boolean setBlockState(final BlockPos pos, final BlockState state) {

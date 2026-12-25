@@ -10,6 +10,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
@@ -31,22 +33,56 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 
 import javax.annotation.Nullable;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
+import java.util.Deque;
 import java.util.List;
-import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
-/** Draws the placed schematic. Meshes are built a few at a time so that large schematics do not freeze the game. */
+/** Draws the placed schematic. Other threads build the meshes, so that large schematics do not freeze the game. */
 public final class SchematicRenderer {
-    private static final long BUILD_NANOS_PER_FRAME = 6_000_000;
-    private static final Map<Long, RenderSection> SECTIONS = new HashMap<>();
-    private static List<RenderSection> visible = List.of();
+    /** For copying the surroundings of new meshes and for handing the finished ones to the graphics card. */
+    private static final long NANOS_PER_FRAME = 3_000_000;
+    /** The sections are only sorted again after the camera went this far. */
+    private static final double SORT_DISTANCE = 2;
+    private static final int THREADS = Math.clamp(Runtime.getRuntime().availableProcessors() / 4, 1, 4);
+    private static final int BUILDS = THREADS * 4;
+    private static final ThreadPoolExecutor BUILDERS = builders();
+
+    private static final Long2ObjectMap<RenderSection> SECTIONS = new Long2ObjectOpenHashMap<>();
+    /** Those in range, the nearest first. */
+    private static final List<RenderSection> IN_RANGE = new ArrayList<>();
+    /** Those in range and in view that have something to draw. */
+    private static final List<RenderSection> VISIBLE = new ArrayList<>();
+    /** The memory for building meshes that is not in use. */
+    private static final Deque<MeshBuild> FREE = new ArrayDeque<>();
+    private static final Queue<MeshBuild> FINISHED = new ConcurrentLinkedQueue<>();
+    private static int running;
     private static boolean rebuild;
     @Nullable
     private static ClientLevel builtFor;
+    @Nullable
+    private static Vec3 sortedFrom;
+    private static double sortedRange;
+    private static int pending;
 
     private SchematicRenderer() {}
+
+    private static ThreadPoolExecutor builders() {
+        final ThreadPoolExecutor executor = new ThreadPoolExecutor(THREADS, THREADS, 10, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), task -> {
+            final Thread thread = new Thread(task, "NeoMatica preview");
+            thread.setDaemon(true);
+            thread.setPriority(Thread.NORM_PRIORITY - 1);
+            return thread;
+        });
+        executor.allowCoreThreadTimeOut(true);
+        return executor;
+    }
 
     /** Throws all meshes away; they are built again as they come into view. */
     public static void rebuild() {
@@ -57,21 +93,41 @@ public final class SchematicRenderer {
     public static void clear() {
         SECTIONS.values().forEach(RenderSection::close);
         SECTIONS.clear();
-        visible = List.of();
+        IN_RANGE.clear();
+        VISIBLE.clear();
+        sortedFrom = null;
         builtFor = null;
         rebuild = true;
+        pending = 0;
+        freeMemory();
+    }
+
+    /** Not while another thread still builds something; then the next frame does it. */
+    private static void freeMemory() {
+        if (SECTIONS.isEmpty() && running == 0 && !FREE.isEmpty()) {
+            FREE.forEach(MeshBuild::close);
+            FREE.clear();
+        }
     }
 
     public static void onResourcesReloaded() {
-        RenderSection.forgetBrokenModels();
+        MeshBuild.forgetBrokenModels();
         rebuild();
     }
 
-    /** Brings all meshes up to date after the schematic moved or shows other layers. */
-    public static void refresh() {
+    /** Brings all meshes up to date after the schematic moved. */
+    public static void move() {
         final Placement placement = ClientSchematic.get();
         if (placement != null) {
-            SECTIONS.values().forEach(section -> section.refresh(placement.getOrigin()));
+            SECTIONS.values().forEach(section -> section.move(placement.getOrigin()));
+            sortedFrom = null;
+        }
+    }
+
+    public static void showLayers() {
+        final Placement placement = ClientSchematic.get();
+        if (placement != null) {
+            SECTIONS.values().forEach(section -> section.showLayers(placement));
         }
     }
 
@@ -80,11 +136,28 @@ public final class SchematicRenderer {
         if (SECTIONS.isEmpty() || placement == null) {
             return;
         }
-        final BlockPos pos = worldPos.subtract(placement.getOrigin());
+        final int localX = worldPos.getX() - placement.getOrigin().getX();
+        final int localY = worldPos.getY() - placement.getOrigin().getY();
+        final int localZ = worldPos.getZ() - placement.getOrigin().getZ();
         // The neighbours too: their border faces depend on this block.
-        for (int x = pos.getX() - 1 >> 4; x <= pos.getX() + 1 >> 4; x++) {
-            for (int y = pos.getY() - 1 >> 4; y <= pos.getY() + 1 >> 4; y++) {
-                for (int z = pos.getZ() - 1 >> 4; z <= pos.getZ() + 1 >> 4; z++) {
+        changed(localX - 1, localY - 1, localZ - 1, localX + 1, localY + 1, localZ + 1);
+    }
+
+    public static void onWorldChunkLoaded(final ChunkAccess chunk) {
+        final Placement placement = ClientSchematic.get();
+        if (SECTIONS.isEmpty() || placement == null) {
+            return;
+        }
+        final int localX = chunk.getPos().getMinBlockX() - placement.getOrigin().getX();
+        final int localZ = chunk.getPos().getMinBlockZ() - placement.getOrigin().getZ();
+        // One block further on each side, because border faces depend on the neighbours.
+        changed(localX - 1, 0, localZ - 1, localX + 16, placement.getSchematic().getHeight() - 1, localZ + 16);
+    }
+
+    private static void changed(final int minX, final int minY, final int minZ, final int maxX, final int maxY, final int maxZ) {
+        for (int x = minX >> 4; x <= maxX >> 4; x++) {
+            for (int z = minZ >> 4; z <= maxZ >> 4; z++) {
+                for (int y = minY >> 4; y <= maxY >> 4; y++) {
                     final RenderSection section = SECTIONS.get(SectionPos.asLong(x, y, z));
                     if (section != null) {
                         section.overlayDirty = true;
@@ -94,27 +167,17 @@ public final class SchematicRenderer {
         }
     }
 
-    public static void onWorldChunkLoaded(final ChunkAccess chunk) {
-        for (final RenderSection section : SECTIONS.values()) {
-            // One block further on each side, because border faces depend on the neighbours.
-            if (section.origin.getX() - 1 <= chunk.getPos().getMaxBlockX() && section.origin.getX() + 16 >= chunk.getPos().getMinBlockX()
-                    && section.origin.getZ() - 1 <= chunk.getPos().getMaxBlockZ() && section.origin.getZ() + 16 >= chunk.getPos().getMinBlockZ()) {
-                section.overlayDirty = true;
-            }
-        }
-    }
-
     public static void onRenderStage(final RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             final long preparing = Perf.begin();
             prepare(event);
             Perf.PREPARE.end(preparing);
-            if (!visible.isEmpty()) {
+            if (!VISIBLE.isEmpty()) {
                 final long drawing = Perf.begin();
                 withCamera(event, () -> drawSolid(event));
                 Perf.DRAW_SOLID.end(drawing);
             }
-        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES && !visible.isEmpty()) {
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES && !VISIBLE.isEmpty()) {
             final long drawing = Perf.begin();
             withCamera(event, () -> drawTranslucent(event));
             Perf.DRAW_TRANSLUCENT.end(drawing);
@@ -133,46 +196,99 @@ public final class SchematicRenderer {
                 createSections(placement);
             }
         }
-        visible = List.of();
+        VISIBLE.clear();
+        final long deadline = System.nanoTime() + NANOS_PER_FRAME;
+        acceptFinished(minecraft.level, placement, deadline);
         if (!here || !placement.isVisible()) {
+            pending = 0;
             return;
         }
 
-        final Vec3 camera = event.getCamera().getPosition();
+        sortSections(event.getCamera().getPosition());
+        int unfinished = 0;
+        for (final RenderSection section : IN_RANGE) {
+            if (event.getFrustum().isVisible(section.bounds)) {
+                if (section.hasSomethingToDraw()) {
+                    VISIBLE.add(section);
+                }
+                unfinished += section.isDirty() || section.building ? 1 : 0;
+                build(section, minecraft.level, placement, deadline);
+            }
+        }
+        pending = unfinished;
+        if (unfinished == 0) {
+            // Then what is behind the player, so that it is there when they turn around.
+            for (final RenderSection section : IN_RANGE) {
+                if (!build(section, minecraft.level, placement, deadline)) {
+                    break;
+                }
+            }
+        }
+    }
+
+    private static void sortSections(final Vec3 camera) {
         final double range = ClientConfig.RENDER_DISTANCE.get() * 16 + 8;
-        final List<RenderSection> sections = new ArrayList<>();
+        if (sortedFrom != null && sortedRange == range && sortedFrom.distanceToSqr(camera) < SORT_DISTANCE * SORT_DISTANCE) {
+            return;
+        }
+        sortedFrom = camera;
+        sortedRange = range;
+        IN_RANGE.clear();
         for (final RenderSection section : SECTIONS.values()) {
             final double dx = section.origin.getX() + 8 - camera.x;
+            final double dy = section.origin.getY() + 8 - camera.y;
             final double dz = section.origin.getZ() + 8 - camera.z;
-            if (dx * dx + dz * dz <= range * range && event.getFrustum().isVisible(section.bounds)) {
-                sections.add(section);
+            if (dx * dx + dz * dz <= range * range) {
+                section.distance = dx * dx + dy * dy + dz * dz;
+                IN_RANGE.add(section);
             }
         }
-        sections.sort(Comparator.comparingDouble(section -> section.bounds.getCenter().distanceToSqr(camera)));
+        IN_RANGE.sort(Comparator.comparingDouble(section -> section.distance));
+    }
 
-        final SchematicView view = new SchematicView(minecraft.level, placement);
-        final long deadline = System.nanoTime() + BUILD_NANOS_PER_FRAME;
-        for (final RenderSection section : sections) {
-            if (section.blocksDirty) {
-                final long building = Perf.begin();
-                section.buildBlocks(view);
-                Perf.MESH.end(building);
-            }
-            if (section.overlayDirty) {
-                final long building = Perf.begin();
-                section.buildOverlay(view);
-                Perf.OVERLAY.end(building);
-            }
-            if (System.nanoTime() > deadline) {
-                break;
-            }
+    /** Lets another thread bring the section up to date, if it has to be. Returns false when there is no room or no time for more. */
+    private static boolean build(final RenderSection section, final ClientLevel level, final Placement placement, final long deadline) {
+        if (section.building || !section.isDirty()) {
+            return true;
         }
-        visible = sections;
+        if (running >= BUILDS || System.nanoTime() > deadline) {
+            return false;
+        }
+        final MeshBuild build = FREE.isEmpty() ? new MeshBuild() : FREE.pop();
+        build.prepare(section, level, placement);
+        section.blocksDirty = false;
+        section.overlayDirty = false;
+        section.building = true;
+        running++;
+        BUILDERS.execute(() -> {
+            try {
+                build.run();
+            } finally {
+                FINISHED.add(build);
+            }
+        });
+        return true;
+    }
+
+    private static void acceptFinished(@Nullable final ClientLevel level, @Nullable final Placement placement, final long deadline) {
+        MeshBuild build;
+        while (System.nanoTime() < deadline && (build = FINISHED.poll()) != null) {
+            running--;
+            build.section.building = false;
+            if (!build.section.closed && level != null && placement != null) {
+                final long begin = Perf.begin();
+                build.section.accept(build, level, placement);
+                Perf.MESH_UPLOAD.end(begin);
+            }
+            build.reset();
+            FREE.push(build);
+        }
+        freeMemory();
     }
 
     /** For measurements: how many meshes in view are not up to date yet, or -1 before the next frame. */
     public static int pending() {
-        return rebuild ? -1 : (int) visible.stream().filter(section -> section.blocksDirty || section.overlayDirty).count();
+        return rebuild ? -1 : pending;
     }
 
     private static void createSections(final Placement placement) {
@@ -180,7 +296,7 @@ public final class SchematicRenderer {
         for (int x = 0; x <= schematic.getWidth() - 1 >> 4; x++) {
             for (int y = 0; y <= schematic.getHeight() - 1 >> 4; y++) {
                 for (int z = 0; z <= schematic.getLength() - 1 >> 4; z++) {
-                    SECTIONS.put(SectionPos.asLong(x, y, z), new RenderSection(new BlockPos(x << 4, y << 4, z << 4), placement.getOrigin()));
+                    SECTIONS.put(SectionPos.asLong(x, y, z), new RenderSection(new BlockPos(x << 4, y << 4, z << 4), placement));
                 }
             }
         }
@@ -200,20 +316,22 @@ public final class SchematicRenderer {
     }
 
     private static void drawSolid(final RenderLevelStageEvent event) {
-        drawLayer(event, RenderType.solid());
-        drawLayer(event, RenderType.cutoutMipped());
-        drawLayer(event, RenderType.cutout());
+        drawLayer(event, 0);
+        drawLayer(event, 1);
+        drawLayer(event, 2);
         drawBlockEntities(event);
     }
 
     private static void drawTranslucent(final RenderLevelStageEvent event) {
-        drawLayer(event, RenderType.translucent());
-        drawLayer(event, RenderType.tripwire());
+        drawLayer(event, 3);
+        drawLayer(event, 4);
         drawOverlay(event);
         drawOutline(event);
     }
 
-    private static void drawLayer(final RenderLevelStageEvent event, final RenderType type) {
+    /** @param layer the number in {@link MeshBuild#TYPES} */
+    private static void drawLayer(final RenderLevelStageEvent event, final int layer) {
+        final RenderType type = MeshBuild.TYPES[layer];
         final Vec3 camera = event.getCamera().getPosition();
         final boolean transparent = ClientConfig.ALPHA_ENABLED.get();
         type.setupRenderState();
@@ -231,9 +349,9 @@ public final class SchematicRenderer {
         shader.apply();
         // Nearest first for solid layers, farthest first for translucent ones.
         final boolean backToFront = type == RenderType.translucent();
-        for (int i = 0; i < visible.size(); i++) {
-            final RenderSection section = visible.get(backToFront ? visible.size() - 1 - i : i);
-            final VertexBuffer buffer = section.layers.get(type);
+        for (int i = 0; i < VISIBLE.size(); i++) {
+            final RenderSection section = VISIBLE.get(backToFront ? VISIBLE.size() - 1 - i : i);
+            final VertexBuffer buffer = section.layers[layer];
             if (buffer == null) {
                 continue;
             }
@@ -263,7 +381,7 @@ public final class SchematicRenderer {
         final Vec3 camera = event.getCamera().getPosition();
         final MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         final float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        for (final RenderSection section : visible) {
+        for (final RenderSection section : VISIBLE) {
             // The camera in the space where the block entities were created, in case the schematic has moved since.
             final Vec3 eye = camera.subtract(Vec3.atLowerCornerOf(section.origin.subtract(section.builtOrigin)));
             section.blockEntities.removeIf(blockEntity -> !drawBlockEntity(blockEntity, eye, buffers, partialTick));
@@ -296,15 +414,24 @@ public final class SchematicRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
         final ShaderInstance shader = GameRenderer.getPositionColorShader();
-        for (int i = visible.size() - 1; i >= 0; i--) {
-            final RenderSection section = visible.get(i);
-            if (section.overlay != null) {
-                final Matrix4f matrix = new Matrix4f(event.getModelViewMatrix()).translate(
-                        (float) (section.origin.getX() - camera.x), (float) (section.origin.getY() - camera.y), (float) (section.origin.getZ() - camera.z));
-                section.overlay.bind();
-                section.overlay.drawWithShader(matrix, event.getProjectionMatrix(), shader);
+        shader.setDefaultUniforms(VertexFormat.Mode.QUADS, event.getModelViewMatrix(), event.getProjectionMatrix(), Minecraft.getInstance().getWindow());
+        shader.apply();
+        final Matrix4f matrix = new Matrix4f();
+        for (int i = VISIBLE.size() - 1; i >= 0; i--) {
+            final RenderSection section = VISIBLE.get(i);
+            if (section.overlay == null) {
+                continue;
             }
+            if (shader.MODEL_VIEW_MATRIX != null) {
+                matrix.set(event.getModelViewMatrix()).translate(
+                        (float) (section.origin.getX() - camera.x), (float) (section.origin.getY() - camera.y), (float) (section.origin.getZ() - camera.z));
+                shader.MODEL_VIEW_MATRIX.set(matrix);
+                shader.MODEL_VIEW_MATRIX.upload();
+            }
+            section.overlay.bind();
+            section.overlay.draw();
         }
+        shader.clear();
         VertexBuffer.unbind();
         RenderSystem.depthMask(true);
         RenderSystem.disableBlend();

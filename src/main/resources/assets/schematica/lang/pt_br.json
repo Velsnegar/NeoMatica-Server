@@ -144,6 +144,8 @@
   "schematica.message.printProgress": "Imprimindo: %s%%",
   "schematica.message.printPasted": "%s blocos impressos (%s mantidos pelas suas opções).",
   "schematica.message.printFailed": "A impressão falhou. Veja os detalhes no log.",
+  "schematica.message.changing": "Alterando o schematic…",
+  "schematica.message.changeFailed": "Não foi possível alterar o schematic. Veja os detalhes no log.",
   "schematica.message.printerDisabled": "Este servidor não permite a impressora.",
   "schematica.message.otherDimension": "O schematic está em outra dimensão. Volte para lá ou mova-o para cá primeiro.",
   "schematica.message.commandsRemoved": "Comandos removidos de blocos de comando: %s.",

@@ -1,5 +1,6 @@
 package com.github.lunatrius.schematica.client.render;
 
+import com.github.lunatrius.schematica.Perf;
 import com.github.lunatrius.schematica.Schematica;
 import com.github.lunatrius.schematica.station.Skin;
 import com.github.lunatrius.schematica.station.StationNetwork;
@@ -88,6 +89,7 @@ public final class FrameRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || PRINTS.isEmpty()) {
             return;
         }
+        final long begin = Perf.begin();
         final float time = ticks + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         SchematicRenderer.withCamera(event, () -> {
             for (final Print print : PRINTS.values()) {
@@ -98,6 +100,7 @@ public final class FrameRenderer {
                 }
             }
         });
+        Perf.FRAMES.end(begin);
     }
 
     private static void draw(final Print print, final Vec3 head, final float time, final Vec3 camera) {

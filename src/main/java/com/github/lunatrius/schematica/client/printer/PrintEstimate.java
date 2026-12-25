@@ -14,6 +14,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 
+import javax.annotation.Nullable;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
@@ -27,6 +29,9 @@ public final class PrintEstimate {
     private int column;
     private boolean complete;
     private boolean partial;
+
+    @Nullable
+    private Schematic counted;
 
     public PrintEstimate(final Placement placement) {
         this.placement = placement;
@@ -50,6 +55,13 @@ public final class PrintEstimate {
         final long deadline = System.nanoTime() + nanos;
         final Level level = Minecraft.getInstance().level;
         final Schematic schematic = this.placement.getSchematic();
+        if (schematic != this.counted) {
+            // Turned or changed since, so all places are others.
+            this.counted = schematic;
+            this.column = 0;
+            this.partial = false;
+            Arrays.fill(this.counts, 0);
+        }
         final BlockPos origin = this.placement.getOrigin();
         final int width = schematic.getWidth();
         final BlockPos.MutableBlockPos local = new BlockPos.MutableBlockPos();

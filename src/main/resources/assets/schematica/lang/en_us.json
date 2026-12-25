@@ -159,6 +159,8 @@
   "schematica.message.printProgress": "Printing: %s%%",
   "schematica.message.printPasted": "Changed %s blocks (%s were kept because of your options).",
   "schematica.message.printFailed": "Printing failed. See the log for details.",
+  "schematica.message.changing": "Changing the schematic…",
+  "schematica.message.changeFailed": "The schematic could not be changed. See the log for details.",
   "schematica.message.printerDisabled": "This server does not allow the printer.",
   "schematica.message.otherDimension": "The schematic is in another dimension. Go back there, or move it here first.",
   "schematica.message.commandsRemoved": "Commands removed from command blocks: %s.",

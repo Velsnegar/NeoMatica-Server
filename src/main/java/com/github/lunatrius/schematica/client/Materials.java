@@ -18,6 +18,7 @@ import net.neoforged.fml.loading.FMLPaths;
 import javax.annotation.Nullable;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -43,13 +44,18 @@ public final class Materials {
     private Map<Item, Integer> placed = new HashMap<>();
     /** The next results, while they are being counted. */
     @Nullable
-    private Map<Item, Integer> counting;
+    private Map<BlockState, int[]> counting;
+    /** Whether the second block does for the first one. */
+    private final Map<BlockState, Map<BlockState, Boolean>> same = new IdentityHashMap<>();
+    /** What the player has, as of that tick. */
+    private final Map<Item, Integer> carried = new HashMap<>();
+    private int carriedAt = -1;
     private int column;
     private final EnumMap<Mark, TreeSet<String>> marks = new EnumMap<>(Mark.class);
 
     Materials(final String name, final Schematic schematic) {
         this.name = name;
-        update(schematic);
+        update(count(schematic));
 
         final Map<String, TreeSet<String>> saved = STORE.read().get(name);
         for (final Mark mark : Mark.values()) {
@@ -58,12 +64,19 @@ public final class Materials {
         }
     }
 
+    /** On any thread. */
+    static Map<Item, Integer> count(final Schematic schematic) {
+        final Map<Item, Integer> items = new HashMap<>();
+        schematic.countStates().forEach((state, amount) -> PrintRules.cost(state).forEach((item, count) -> items.merge(item, count * amount, Integer::sum)));
+        return items;
+    }
+
     /** For a schematic whose blocks were exchanged. */
-    void update(final Schematic schematic) {
+    void update(final Map<Item, Integer> items) {
         this.required.clear();
+        this.required.putAll(items);
         this.placed = new HashMap<>();
         this.counting = null;
-        schematic.countStates().forEach((state, amount) -> PrintRules.cost(state).forEach((item, count) -> this.required.merge(item, count * amount, Integer::sum)));
     }
 
     public Set<Item> getItems() {
@@ -81,7 +94,18 @@ public final class Materials {
 
     /** In the inventory and in the supply chests. */
     public int getAvailable(final Item item) {
-        return countInInventory(Minecraft.getInstance().player, item) + Supplies.count(item);
+        final Player player = Minecraft.getInstance().player;
+        if (this.carriedAt != player.tickCount) {
+            // Once for all items, because a list of hundreds asks for each one several times.
+            this.carriedAt = player.tickCount;
+            this.carried.clear();
+            for (final ItemStack stack : player.getInventory().items) {
+                if (isUsable(stack, stack.getItem())) {
+                    this.carried.merge(stack.getItem(), stack.getCount(), Integer::sum);
+                }
+            }
+        }
+        return this.carried.getOrDefault(item, 0) + Supplies.count(item);
     }
 
     public int getMissing(final Item item) {
@@ -105,8 +129,12 @@ public final class Materials {
 
     /** Begins to look for what is already placed. The last results stay until the new ones are complete. */
     public void startCounting() {
-        this.counting = new HashMap<>();
+        this.counting = new IdentityHashMap<>();
         this.column = 0;
+    }
+
+    private static boolean isPlaced(final BlockState expected, final BlockState actual) {
+        return expected == actual || PrintRules.distance(PrintRules.target(expected), actual) == 0;
     }
 
     public boolean isCounting() {
@@ -145,12 +173,18 @@ public final class Materials {
                     continue;
                 }
                 final BlockState actual = chunk.getBlockState(world.setY(origin.getY() + y));
-                if (expected == actual || PrintRules.distance(PrintRules.target(expected), actual) == 0) {
-                    PrintRules.cost(expected).forEach((item, count) -> this.counting.merge(item, count, Integer::sum));
+                if (actual.isAir()) {
+                    continue;
+                }
+                // The same few pairs come again and again.
+                if (this.same.computeIfAbsent(expected, key -> new IdentityHashMap<>()).computeIfAbsent(actual, key -> isPlaced(expected, key))) {
+                    this.counting.computeIfAbsent(expected, key -> new int[1])[0]++;
                 }
             }
         }
-        this.placed = this.counting;
+        final Map<Item, Integer> items = new HashMap<>();
+        this.counting.forEach((state, amount) -> PrintRules.cost(state).forEach((item, count) -> items.merge(item, count * amount[0], Integer::sum)));
+        this.placed = items;
         this.counting = null;
         return true;
     }

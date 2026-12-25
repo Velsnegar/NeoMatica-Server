@@ -80,6 +80,8 @@ public class PrintScreen extends ModScreen {
     private void startOrStop() {
         if (CreativePaste.isRunning()) {
             CreativePaste.cancel();
+        } else if (this.placement.isChanging()) {
+            this.minecraft.player.displayClientMessage(Component.translatable("schematica.message.changing").withStyle(ChatFormatting.YELLOW), true);
         } else if (!this.placement.isHere()) {
             this.minecraft.player.displayClientMessage(Component.translatable("schematica.message.otherDimension").withStyle(ChatFormatting.YELLOW), false);
         } else if (ServerConfig.SPEC.isLoaded() && !ServerConfig.PRINTER_ENABLED.get()) {

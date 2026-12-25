@@ -68,6 +68,10 @@ public final class StationClient {
         if (placement == null || isSending()) {
             return;
         }
+        if (placement.isChanging()) {
+            ClientSchematic.tell(Component.translatable("schematica.message.changing").withStyle(ChatFormatting.YELLOW));
+            return;
+        }
         if (!placement.isHere()) {
             ClientSchematic.tell(Component.translatable("schematica.message.otherDimension").withStyle(ChatFormatting.YELLOW));
             return;

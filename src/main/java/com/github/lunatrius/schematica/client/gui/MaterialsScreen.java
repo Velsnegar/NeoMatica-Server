@@ -61,7 +61,7 @@ public class MaterialsScreen extends ModScreen {
         final double scroll = this.list == null ? 0 : this.list.getScrollAmount();
         if (this.list == null) {
             this.placement.getMaterials().startCounting();
-            this.placement.getMaterials().continueCounting(this.placement, 50_000_000);
+            this.placement.getMaterials().continueCounting(this.placement, 5_000_000);
             Supplies.query();
         }
         this.list = addRenderableWidget(new ItemList(this.x, this.y + 21, this.w, this.h - 21 - 42));
@@ -99,7 +99,7 @@ public class MaterialsScreen extends ModScreen {
         }
         final Materials materials = this.placement.getMaterials();
         if (materials.isCounting()) {
-            if (materials.continueCounting(this.placement, 10_000_000)) {
+            if (materials.continueCounting(this.placement, 5_000_000)) {
                 this.list.fill();
             }
         } else if (++this.ticks % REFRESH_TICKS == 0) {

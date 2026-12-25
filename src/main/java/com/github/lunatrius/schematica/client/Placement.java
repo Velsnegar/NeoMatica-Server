@@ -1,10 +1,13 @@
 package com.github.lunatrius.schematica.client;
 
 
+import com.github.lunatrius.schematica.Schematica;
 import com.github.lunatrius.schematica.client.render.SchematicRenderer;
 import com.github.lunatrius.schematica.schematic.BlockSwaps;
 import com.github.lunatrius.schematica.schematic.Schematic;
 import com.github.lunatrius.schematica.schematic.SchematicTransform;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -12,16 +15,34 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 
 import javax.annotation.Nullable;
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** A schematic placed in the world, with how much of it is shown. */
 public final class Placement {
+    /** Larger ones are changed by another thread, because that takes longer than a frame. */
+    private static final int LARGE_VOLUME = 1 << 18;
+    private static final int MAX_WAITING = 32;
+
+    /** What another thread worked out. */
+    private record Made(Schematic schematic, @Nullable Map<Item, Integer> cost, int lost) {}
+
+    /** @param work may run on any thread
+     *  @param finish runs on the client thread, when the new blocks are there */
+    private record Change(Supplier<Made> work, Consumer<Made> finish) {}
+
     private final String name;
     private final Materials materials;
     /** As it was loaded. The one in use is made from this by exchanging blocks, then mirroring, then turning it upside down, then turning. */
@@ -40,6 +61,9 @@ public final class Placement {
     private boolean visible = true;
     /** An odd number of quarter turns so far. */
     private boolean sideways;
+    /** While another thread works on the next change. The others wait for it, because each one begins where the last one ended. */
+    private boolean changing;
+    private final Deque<Supplier<Change>> waiting = new ArrayDeque<>();
 
     Placement(final String name, final Schematic schematic) {
         this.name = name;
@@ -70,27 +94,88 @@ public final class Placement {
             this.swaps.put(source, target);
         }
         SwapStore.write(this.name, this.swaps);
-        remake();
+        change(() -> remake(this.upsideDown, made -> {}));
     }
 
-    /** Returns how many blocks were left out because they would fall off upside down. */
-    private int remake() {
-        Schematic result = BlockSwaps.apply(this.original, this.swaps);
-        if (this.mirrored) {
-            result = SchematicTransform.mirror(result, Direction.Axis.X);
+    /** From the original. With how many blocks were left out because they would fall off upside down. */
+    private Change remake(final boolean over, final Consumer<Made> finish) {
+        final Map<String, Block> exchanged = new HashMap<>(this.swaps);
+        final boolean mirror = this.mirrored;
+        final int quarters = this.turns;
+        return new Change(() -> {
+            Schematic result = BlockSwaps.apply(this.original, exchanged);
+            if (mirror) {
+                result = SchematicTransform.mirror(result, Direction.Axis.X);
+            }
+            int lost = 0;
+            if (over) {
+                final int before = result.countBlocks();
+                result = SchematicTransform.mirror(result, Direction.Axis.Y);
+                lost = before - result.countBlocks();
+            }
+            for (int i = 0; i < quarters; i++) {
+                result = SchematicTransform.rotate(result);
+            }
+            return new Made(result, Materials.count(result), lost);
+        }, made -> {
+            this.upsideDown = over;
+            finish.accept(made);
+        });
+    }
+
+    /** Whether the blocks are about to change, so that this is no time to print them. */
+    public boolean isChanging() {
+        return this.changing;
+    }
+
+    private void change(final Supplier<Change> next) {
+        if (this.changing) {
+            if (this.waiting.size() < MAX_WAITING) {
+                this.waiting.add(next);
+            }
+            return;
         }
-        int lost = 0;
-        if (this.upsideDown) {
-            final int before = result.countBlocks();
-            result = SchematicTransform.mirror(result, Direction.Axis.Y);
-            lost = before - result.countBlocks();
+        final Change change = next.get();
+        if ((long) this.original.getWidth() * this.original.getHeight() * this.original.getLength() <= LARGE_VOLUME) {
+            finish(change, change.work.get());
+            return;
         }
-        for (int i = 0; i < this.turns; i++) {
-            result = SchematicTransform.rotate(result);
+        this.changing = true;
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null) {
+            minecraft.player.displayClientMessage(Component.translatable("schematica.message.changing"), true);
         }
-        this.materials.update(result);
-        replace(result);
-        return lost;
+        CompletableFuture.supplyAsync(change.work, Util.ioPool()).whenCompleteAsync((made, error) -> {
+            this.changing = false;
+            if (ClientSchematic.get() != this) {
+                this.waiting.clear(); // unloaded in the meantime
+                return;
+            }
+            if (error != null) {
+                Schematica.LOGGER.error("Cannot change the schematic", error);
+                this.waiting.clear();
+                ClientSchematic.tell(Component.translatable("schematica.message.changeFailed").withStyle(ChatFormatting.RED));
+                return;
+            }
+            finish(change, made);
+            if (this.waiting.isEmpty() && made.lost == 0 && minecraft.player != null) {
+                minecraft.player.displayClientMessage(Component.empty(), true);
+            }
+            while (!this.changing && !this.waiting.isEmpty()) {
+                change(this.waiting.remove());
+            }
+        }, minecraft);
+    }
+
+    private void finish(final Change change, final Made made) {
+        change.finish.accept(made);
+        if (made.cost != null) {
+            this.materials.update(made.cost);
+        } else if (this.materials.isCounting()) {
+            this.materials.startCounting(); // the places are others now
+        }
+        this.schematic = made.schematic;
+        SchematicRenderer.rebuild();
     }
 
     public Schematic getSchematic() {
@@ -137,19 +222,23 @@ public final class Placement {
         if (!origin.equals(this.origin) || !isHere()) {
             this.dimension = level == null ? null : level.dimension();
             this.origin = origin.immutable();
-            SchematicRenderer.refresh();
+            SchematicRenderer.move();
         }
     }
 
     /** A quarter turn clockwise around its own centre. */
     public void rotate() {
-        final int difference = this.schematic.getWidth() - this.schematic.getLength();
-        // Rounded so that the second turn takes back exactly what the first one moved.
-        final int shift = this.sideways ? -Math.floorDiv(-difference, 2) : Math.floorDiv(difference, 2);
-        this.sideways = !this.sideways;
-        this.turns = this.turns + 1 & 3;
-        this.origin = this.origin.offset(shift, 0, -shift);
-        replace(SchematicTransform.rotate(this.schematic));
+        change(() -> {
+            final Schematic before = this.schematic;
+            return new Change(() -> new Made(SchematicTransform.rotate(before), null, 0), made -> {
+                final int difference = before.getWidth() - before.getLength();
+                // Rounded so that the second turn takes back exactly what the first one moved.
+                final int shift = this.sideways ? -Math.floorDiv(-difference, 2) : Math.floorDiv(difference, 2);
+                this.sideways = !this.sideways;
+                this.turns = this.turns + 1 & 3;
+                this.origin = this.origin.offset(shift, 0, -shift);
+            });
+        });
     }
 
     /** Swaps left and right as seen by the player. */
@@ -160,36 +249,35 @@ public final class Placement {
     /** Swaps both ends of an axis of the world. Doing it again takes it back. */
     public void mirror(final Direction.Axis axis) {
         if (axis == Direction.Axis.Y) {
-            this.upsideDown = !this.upsideDown;
-            final int lost = remake();
-            final Player player = Minecraft.getInstance().player;
-            if (lost > 0 && player != null) {
-                player.displayClientMessage(Component.translatable("schematica.message.unsupported", lost), true);
-            }
+            change(() -> remake(!this.upsideDown, made -> {
+                final Player player = Minecraft.getInstance().player;
+                if (made.lost > 0 && player != null) {
+                    player.displayClientMessage(Component.translatable("schematica.message.unsupported", made.lost), true);
+                }
+            }));
             return;
         }
-        // Mirroring a turned building is the same as turning the mirrored one the other way. Mirroring along Z is
-        // the same as along X and half a turn.
-        this.mirrored = !this.mirrored;
-        this.turns = (axis == Direction.Axis.X ? 4 : 2) - this.turns & 3;
-        replace(SchematicTransform.mirror(this.schematic, axis));
-    }
-
-    private void replace(final Schematic transformed) {
-        this.schematic = transformed;
-        SchematicRenderer.rebuild();
+        change(() -> {
+            final Schematic before = this.schematic;
+            return new Change(() -> new Made(SchematicTransform.mirror(before, axis), null, 0), made -> {
+                // Mirroring a turned building is the same as turning the mirrored one the other way. Mirroring along Z is
+                // the same as along X and half a turn.
+                this.mirrored = !this.mirrored;
+                this.turns = (axis == Direction.Axis.X ? 4 : 2) - this.turns & 3;
+            });
+        });
     }
 
     public void setLayerMode(final LayerMode layerMode) {
         this.layerMode = layerMode;
-        SchematicRenderer.refresh();
+        SchematicRenderer.showLayers();
     }
 
     public void setLayer(final int layer) {
         final int clamped = Mth.clamp(layer, 0, this.schematic.getHeight() - 1);
         if (clamped != this.layer) {
             this.layer = clamped;
-            SchematicRenderer.refresh();
+            SchematicRenderer.showLayers();
         }
     }
 
