@@ -24,7 +24,8 @@ import java.util.function.Consumer;
 class BlockPickerScreen extends ModScreen {
     private static final int CELL = 20;
 
-    private record Choice(Block block, ItemStack icon, String id, String name) {}
+    /** @param similarity to the block it takes the place of */
+    private record Choice(Block block, ItemStack icon, String id, String name, int similarity) {}
 
     private final SwapScreen parent;
     private final Source source;
@@ -38,16 +39,17 @@ class BlockPickerScreen extends ModScreen {
         this.parent = parent;
         this.source = source;
         this.onChoose = onChoose;
+        final List<String> wanted = words(source.id());
         BuiltInRegistries.BLOCK.forEach(block -> {
             final ItemStack icon = new ItemStack(block.asItem());
             // Signs on walls and the like share the item of the block they belong to.
             if (!icon.isEmpty() && Block.byItem(block.asItem()) == block && source.accepts(block) && block != source.block()) {
-                this.choices.add(new Choice(block, icon, BlockSwaps.id(block), block.getName().getString()));
+                final String id = BlockSwaps.id(block);
+                this.choices.add(new Choice(block, icon, id, block.getName().getString(), similarity(wanted, words(id))));
             }
         });
         // Stairs for stairs, ores for ores: what shares words with the name of the original comes first.
-        final List<String> wanted = words(source.id());
-        this.choices.sort(Comparator.comparingInt(choice -> -similarity(wanted, words(choice.id))));
+        this.choices.sort(Comparator.comparingInt(choice -> -choice.similarity));
     }
 
     private static List<String> words(final String id) {

@@ -16,13 +16,17 @@ import net.minecraft.world.item.Items;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
+import java.nio.file.FileVisitOption;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Stream;
 
 /** Lists the schematic folder and loads the chosen file. */
 public class LoadScreen extends ModScreen {
@@ -67,16 +71,27 @@ public class LoadScreen extends ModScreen {
         final List<FileInfo> found = new ArrayList<>();
         try {
             Files.createDirectories(this.root);
-            try (Stream<Path> stream = Files.list(this.directory)) {
-                for (final Path path : stream.toList()) {
+            // This way the folder tells the sizes too. Asking for each file takes long with hundreds of them.
+            Files.walkFileTree(this.directory, EnumSet.of(FileVisitOption.FOLLOW_LINKS), 1, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult visitFile(final Path path, final BasicFileAttributes attributes) {
                     final String name = path.getFileName().toString();
-                    if (Files.isDirectory(path)) {
+                    if (attributes.isDirectory()) {
                         found.add(new FileInfo(path, name + "/", true, 0));
-                    } else if (Files.isRegularFile(path) && SchematicReader.isSchematicFile(path)) {
-                        found.add(new FileInfo(path, name, false, Files.size(path)));
+                    } else if (attributes.isRegularFile() && SchematicReader.isSchematicFile(path)) {
+                        found.add(new FileInfo(path, name, false, attributes.size()));
                     }
+                    return FileVisitResult.CONTINUE;
                 }
-            }
+
+                @Override
+                public FileVisitResult visitFileFailed(final Path path, final IOException e) throws IOException {
+                    if (path.equals(LoadScreen.this.directory)) {
+                        throw e;
+                    }
+                    return FileVisitResult.CONTINUE; // a link that leads nowhere, for example
+                }
+            });
         } catch (final IOException e) {
             Schematica.LOGGER.error("Could not list {}", this.directory, e);
         }
