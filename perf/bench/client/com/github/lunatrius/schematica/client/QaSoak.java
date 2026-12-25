@@ -1,0 +1,16 @@
+package com.github.lunatrius.schematica.client;
+import com.github.lunatrius.schematica.config.*;import net.minecraft.core.*;import net.minecraft.world.level.block.*;import java.lang.management.*;import java.util.*;import javax.management.*;
+/** Half an hour of work with the large schematic, leaving and joining the world ten times. */
+public class QaSoak extends QaPerf{
+  static String count(String... names)throws Exception{for(int i=0;i<3;i++)System.gc();var h=(String)ManagementFactory.getPlatformMBeanServer().invoke(new ObjectName("com.sun.management:type=DiagnosticCommand"),"gcClassHistogram",new Object[]{new String[0]},new String[]{String[].class.getName()});var r=new StringBuilder();for(var l:h.split("\n"))for(var n:names)if(l.trim().endsWith(n)||l.contains(n+" ")){var p=l.trim().split("\\s+");r.append(p[3].substring(p[3].lastIndexOf('.')+1)).append('=').append(p[1]).append(' ');}return r.toString();}
+  static String objects()throws Exception{return count("schematica.schematic.Schematic","client.Placement","client.render.RenderSection","render.MeshBuild","multiplayer.ClientLevel","server.level.ServerLevel","vertex.VertexBuffer","vertex.ByteBufferBuilder");}
+  static long direct(){return ManagementFactory.getPlatformMXBeans(BufferPoolMXBean.class).stream().mapToLong(BufferPoolMXBean::getMemoryUsed).sum()>>20;}
+  static long process(){return (((com.sun.management.OperatingSystemMXBean)ManagementFactory.getOperatingSystemMXBean()).getCommittedVirtualMemorySize()-Runtime.getRuntime().totalMemory())>>20;}
+  static void go()throws Exception{rt=c(()->Thread.currentThread().threadId());long end=System.nanoTime()+Integer.getInteger("qa.minutes",30)*60_000_000_000L;int round=0,joined=0;log("PERF soak begin {}",objects());
+    while(System.nanoTime()<end){c(()->{m.options.enableVsync().set(false);m.options.framerateLimit().set(260);m.getWindow().updateVsync(false);m.options.renderDistance().set(12);ClientConfig.RENDER_DISTANCE.set(8);return 0;});cmd("gamemode creative");cmd("tp @s 60153.5 195 60148.5");w(6000);
+      for(int k=0;k<3;k++){load("Montanha.litematic");c(()->{ClientSchematic.get().setOrigin(O);return 0;});t0=System.nanoTime();fps("soak round "+round+" turning",20000,()->at(150,95,60+(System.nanoTime()-t0)/1e9*8,(float)((System.nanoTime()-t0)/1e9*60%360),15));var p=ClientSchematic.get();
+        act("soak rotate",()->{p.rotate();return 0;});act("soak mirror",()->{p.mirror(Direction.Axis.Y);return 0;});act("soak swap",()->{p.swap("minecraft:stone",Blocks.GLASS);return 0;});act("soak swap back",()->{p.swap("minecraft:stone",null);return 0;});act("soak layer",()->{p.setLayerMode(p.getLayerMode().next());return 0;});w(6000);c(()->{ClientSchematic.unload();return 0;});}
+      if(joined<10){load("Montanha.litematic");c(()->{ClientSchematic.get().setOrigin(O);return 0;});w(1500);c(()->{m.level.disconnect();m.disconnect(new net.minecraft.client.gui.screens.TitleScreen());return 0;});w(5000);log("PERF soak left the world: heap {}MB direct {}MB process {}MB, {}",(int)used(),direct(),process(),objects());m.execute(()->m.createWorldOpenFlows().openWorld("T",()->{}));int g=0;while((m.player==null||m.screen!=null)&&g++<600){w(100);}joined++;w(3000);}
+      log("PERF soak round {} joined {}: heap {}MB direct {}MB process {}MB, {}",round++,joined,(int)used(),direct(),process(),objects());}
+    log("PERF end");}
+}

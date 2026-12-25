@@ -1,0 +1,15 @@
+// Adds the test bench to a development run. Nothing of it becomes a part of the mod's jar.
+// See perf/RELATORIO.md for how to use it.
+afterProject { p ->
+    if (!p.plugins.hasPlugin('net.neoforged.moddev')) return
+    def client = p.gradle.startParameter.taskNames.any { it.endsWith('runClient') }
+    p.sourceSets.main.java.srcDir p.file(client ? 'perf/bench/client' : 'perf/bench/server')
+    def heap = System.getenv('HEAP') ?: '4G'
+    p.neoForge.runs.configureEach {
+        gameDirectory = p.file('perf/raw/' + it.name)
+        jvmArguments.addAll("-Xmx${heap}".toString(), '-Dneomatica.perf=true')
+    }
+    if (client) {
+        p.neoForge.runs.client { programArguments.addAll('--quickPlaySingleplayer', 'T', '--width', '1920', '--height', '1080') }
+    }
+}
