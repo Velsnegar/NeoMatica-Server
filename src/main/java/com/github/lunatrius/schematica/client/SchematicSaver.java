@@ -56,10 +56,11 @@ public final class SchematicSaver {
         // In singleplayer the server side also knows what is inside chests; a remote server never tells the client.
         final IntegratedServer server = minecraft.getSingleplayerServer();
         final Level serverLevel = server == null ? null : server.getLevel(minecraft.level.dimension());
-        final CompletableFuture<Schematic> captured = serverLevel != null
-                ? server.submit(() -> WorldCapture.capture(serverLevel, box, author))
-                : CompletableFuture.completedFuture(WorldCapture.capture(minecraft.level, box, author));
-        captured.thenApplyAsync(schematic -> {
+        final CompletableFuture<WorldCapture.Snapshot> captured = serverLevel != null
+                ? server.submit(() -> WorldCapture.copy(serverLevel, box, author))
+                : CompletableFuture.completedFuture(WorldCapture.copy(minecraft.level, box, author));
+        captured.thenApplyAsync(snapshot -> {
+            final Schematic schematic = snapshot.toSchematic();
             final int blocks = schematic.countBlocks();
             if (blocks <= SchematicWriter.MAX_BLOCKS) {
                 try {
