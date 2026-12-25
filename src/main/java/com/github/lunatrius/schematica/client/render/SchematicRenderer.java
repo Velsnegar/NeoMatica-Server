@@ -63,6 +63,8 @@ public final class SchematicRenderer {
     private static final Deque<MeshBuild> FREE = new ArrayDeque<>();
     private static final Queue<MeshBuild> FINISHED = new ConcurrentLinkedQueue<>();
     private static int running;
+    /** Whether there is nothing to draw, so that perhaps no frame comes to take what the other threads finish. */
+    private static volatile boolean idle = true;
     private static boolean rebuild;
     @Nullable
     private static ClientLevel builtFor;
@@ -99,7 +101,15 @@ public final class SchematicRenderer {
         builtFor = null;
         rebuild = true;
         pending = 0;
-        freeMemory();
+        idle = true;
+        discardFinished();
+    }
+
+    /** What is still being built when a world is left must not keep that world in memory. */
+    private static void discardFinished() {
+        if (idle) {
+            acceptFinished(null, null, Long.MAX_VALUE);
+        }
     }
 
     /** Not while another thread still builds something; then the next frame does it. */
@@ -192,6 +202,7 @@ public final class SchematicRenderer {
             clear();
             if (here) {
                 rebuild = false;
+                idle = false;
                 builtFor = minecraft.level;
                 createSections(placement);
             }
@@ -265,6 +276,9 @@ public final class SchematicRenderer {
                 build.run();
             } finally {
                 FINISHED.add(build);
+                if (idle) {
+                    Minecraft.getInstance().execute(SchematicRenderer::discardFinished);
+                }
             }
         });
         return true;
