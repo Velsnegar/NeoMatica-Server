@@ -4,12 +4,16 @@ import com.github.lunatrius.schematica.station.CableBlock;
 import com.github.lunatrius.schematica.station.Drive;
 import com.github.lunatrius.schematica.station.Skin;
 import com.github.lunatrius.schematica.station.StationBlock;
+import com.github.lunatrius.schematica.station.WrenchUse;
 import com.simibubi.create.content.kinetics.base.DirectionalKineticBlock;
 import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -69,6 +73,15 @@ public class HitchBlock extends DirectionalKineticBlock implements IBE<HitchBloc
         final boolean shaft = clicked.getBlock() instanceof IRotate rotating && rotating.hasShaftTowards(context.getLevel(), against, clicked, side);
         final Direction preferred = station ? null : getPreferredFacing(context);
         return defaultBlockState().setValue(FACING, shaft ? side.getOpposite() : preferred != null ? preferred : side);
+    }
+
+    /** Create would put it straight into the inventory. It drops like a station and a cable do. */
+    @Override
+    public InteractionResult onSneakWrenched(final BlockState state, final UseOnContext context) {
+        if (context.getLevel() instanceof ServerLevel level && context.getPlayer() != null) {
+            WrenchUse.takeOff(level, context.getClickedPos(), state, context.getPlayer());
+        }
+        return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
     }
 
     @Override

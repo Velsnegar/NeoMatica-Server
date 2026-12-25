@@ -5,7 +5,6 @@ import com.github.lunatrius.schematica.client.Materials;
 import com.github.lunatrius.schematica.client.Placement;
 import com.github.lunatrius.schematica.client.StationClient;
 import com.github.lunatrius.schematica.schematic.ReplaceMode;
-import com.github.lunatrius.schematica.station.Light;
 import com.github.lunatrius.schematica.station.Drive;
 import com.github.lunatrius.schematica.station.StationMenu;
 import com.github.lunatrius.schematica.station.StationMenu.Action;
@@ -39,6 +38,10 @@ public class StationScreen extends AbstractContainerScreen<StationMenu> {
     private static final int ROW = 18;
     private static final int ROWS = 6;
     private static final int COUNT_INTERVAL = 40;
+    /** Chests, power and heat: where each of them begins, and where the next one would. */
+    private static final int[] CELLS = { 0, 44, 128, 192 };
+    private static final int CELL_Y = 77;
+    private static final int CELL_HEIGHT = 24;
 
     /** @param have in the chests of the station */
     private record Row(Item item, int needed, int have) {
@@ -53,12 +56,12 @@ public class StationScreen extends AbstractContainerScreen<StationMenu> {
 
     private UiButton main;
     private UiButton cancel;
-    private UiButton retry;
+
     private UiButton skip;
 
     public StationScreen(final StationMenu menu, final Inventory inventory, final Component title) {
         super(menu, inventory, title);
-        this.imageHeight = 230;
+        this.imageHeight = 236;
     }
 
     @Override
@@ -70,14 +73,13 @@ public class StationScreen extends AbstractContainerScreen<StationMenu> {
             initSide(this.leftPos + SIDE + 5);
         }
         final int x = this.leftPos + LEFT;
-        final int y = this.topPos + 94;
+        final int y = this.topPos + 104;
         this.main = addRenderableWidget(new UiButton(x, y, 128, 20, Component.empty(), this::pressMain));
         this.cancel = addRenderableWidget(new UiButton(x + 130, y, 60, 20, Component.translatable("schematica.station.cancel"), () -> send(Action.CANCEL)));
-        this.skip = addRenderableWidget(new UiButton(x, y + 24, 70, 18, Component.translatable("schematica.station.skip"), () -> send(Action.SKIP)));
+        this.skip = addRenderableWidget(new UiButton(x, y + 23, 156, 18, Component.translatable("schematica.station.skip"), () -> send(Action.SKIP)));
         this.skip.tooltip(Component.translatable("schematica.station.skip.tooltip"));
         this.skip.selectedIf(() -> status() != null && status().skipping());
-        this.retry = addRenderableWidget(new UiButton(x + 72, y + 24, 58, 18, Component.translatable("schematica.station.retry"), () -> send(Action.RETRY)));
-        addRenderableWidget(new UiButton(x + 132, y + 24, 58, 18, Component.translatable("schematica.station.skin"), () -> send(Action.SKIN))
+        addRenderableWidget(new UiButton(x + 158, y + 23, 32, 18, Component.translatable("schematica.station.skin"), () -> send(Action.SKIN))
                 .tooltip(Component.translatable("schematica.station.skin.tooltip")));
         update();
     }
@@ -88,13 +90,13 @@ public class StationScreen extends AbstractContainerScreen<StationMenu> {
         for (final ReplaceMode mode : ReplaceMode.values()) {
             final int i = mode.ordinal();
             final Component tooltip = mode == ReplaceMode.KEEP_SOLID ? Component.translatable("schematica.station.keep")
-                    : mode.getTranslatedName().copy().append("\n").append(mode.getDescription());
+                    : mode.getTranslatedName().copy().append("\n").append(mode.getDescription()).append("\n").append(Component.translatable("schematica.station.erased"));
             addRenderableWidget(new ReplaceButton(x + i % 2 * (width + 2), y + i / 2 * (ReplaceButton.HEIGHT + 2), width, mode, tooltip,
                     () -> status() != null && status().mode() == mode, () -> send(Action.of(mode))));
         }
         addRenderableWidget(new ToggleRow(x, y + 2 * (ReplaceButton.HEIGHT + 2) + 3, SIDE_WIDTH - 10, Component.translatable("schematica.station.protect"),
                 () -> status() != null && status().protect(), () -> send(Action.PROTECT))
-                .tooltip(Component.translatable("schematica.config.protectBlockEntities.tooltip")));
+                .tooltip(Component.translatable("schematica.station.protect.tooltip")));
     }
 
     /** What the print still needs. Before it starts, what the hologram would need. */
@@ -209,7 +211,7 @@ public class StationScreen extends AbstractContainerScreen<StationMenu> {
         this.main.active = status != null && !StationClient.isSending() && (job || ClientSchematic.get() != null);
         this.cancel.fill(Ui.STOP);
         this.cancel.active = job;
-        this.retry.active = job && status.status().light != Light.GREEN && !paused;
+
         this.skip.active = job;
         updateRows(job);
     }
@@ -269,19 +271,42 @@ public class StationScreen extends AbstractContainerScreen<StationMenu> {
             final int percent = (int) (100L * status.done() / status.total());
             graphics.drawCenteredString(this.font, percent + "%  (" + Ui.number(status.done()) + " / " + Ui.number(status.total()) + ")", LEFT + width / 2, 65, Ui.TEXT);
         }
-        Ui.text(graphics, this.font, supply(status), LEFT, 79, width,
-                status.freeFuel() || status.drive() == Drive.State.STOPPED ? Ui.YELLOW : status.drive() == Drive.State.TURNING ? Ui.GREEN : Ui.DIM);
+        final int supply = status.powered() ? Ui.GREEN : Ui.YELLOW;
+        cell(graphics, 0, "chests", Component.literal(Ui.number(status.chests())), status.chests() > 0 ? Ui.GREEN : Ui.YELLOW);
+        cell(graphics, 1, "power", power(status), supply);
+        cell(graphics, 2, "heat", usesNoHeat(status) ? Component.translatable("schematica.station.supply.unused") : Component.literal(Ui.number(status.blocksOfHeat())), supply);
     }
 
-    private static Component supply(final Status status) {
-        if (status.freeFuel()) {
-            return Component.translatable("schematica.station.network.creative", status.chests());
+    private void cell(final GuiGraphics graphics, final int index, final String label, final Component value, final int color) {
+        final int x = LEFT + CELLS[index];
+        final int width = CELLS[index + 1] - CELLS[index] - 2;
+        Ui.box(graphics, x, CELL_Y, width, CELL_HEIGHT, Ui.INSET, Ui.LINE);
+        Ui.text(graphics, this.font, Component.translatable("schematica.station.supply." + label), x + 4, CELL_Y + 3, width - 6, Ui.DIM);
+        Ui.text(graphics, this.font, value, x + 4, CELL_Y + 13, width - 6, color);
+    }
+
+    private static boolean usesNoHeat(final Status status) {
+        return status.freeFuel() || status.drive() == Drive.State.TURNING;
+    }
+
+    /** Where the power comes from, or why there is none. */
+    private static Component power(final Status status) {
+        return Component.translatable("schematica.station.supply." + (status.freeFuel() ? "creative" : status.drive() == Drive.State.TURNING ? "create"
+                : status.powered() ? "fuel" : status.drive() == Drive.State.STOPPED ? "stopped" : "none"));
+    }
+
+    private void renderCellTooltip(final GuiGraphics graphics, final int mouseX, final int mouseY) {
+        final Status status = status();
+        final int x = mouseX - this.leftPos - LEFT;
+        final int y = mouseY - this.topPos - CELL_Y;
+        if (status == null || y < 0 || y >= CELL_HEIGHT || x < CELLS[1] || x >= CELLS[3] - 2) {
+            return;
         }
-        return switch (status.drive()) {
-            case NONE -> Component.translatable("schematica.station.network", status.chests(), status.heatSources(), Ui.number(status.blocksOfHeat()));
-            case STOPPED -> Component.translatable("schematica.station.network.stopped", status.chests(), Ui.number(status.blocksOfHeat()));
-            case TURNING -> Component.translatable("schematica.station.network.turning", status.chests());
-        };
+        if (x < CELLS[2]) {
+            graphics.renderTooltip(this.font, Component.translatable("schematica.station.supply.sources", status.heatSources()), mouseX, mouseY);
+        } else if (!usesNoHeat(status)) {
+            graphics.renderTooltip(this.font, Component.translatable("schematica.station.supply.left", Ui.number(status.blocksOfHeat())), mouseX, mouseY);
+        }
     }
 
     private Component detail(final Status status) {
@@ -301,6 +326,7 @@ public class StationScreen extends AbstractContainerScreen<StationMenu> {
     public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
+        renderCellTooltip(graphics, mouseX, mouseY);
         if (isOverList(mouseX, mouseY)) {
             final int index = this.scroll + (mouseY - this.topPos - LIST_Y) / ROW;
             if (index < this.rows.size()) {

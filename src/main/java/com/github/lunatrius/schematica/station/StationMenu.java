@@ -26,13 +26,13 @@ public class StationMenu extends AbstractContainerMenu {
     public static final int FUEL_Y = 38;
     public static final int UPGRADE_Y = 76;
     public static final int INVENTORY_X = 38;
-    public static final int INVENTORY_Y = 148;
+    public static final int INVENTORY_Y = 154;
     private static final int STATUS_INTERVAL = 4;
     private static final int MATERIALS_INTERVAL = 20;
 
     /** What the buttons do. The order is part of the protocol. */
     public enum Action {
-        PAUSE, RESUME, CANCEL, SKIP, RETRY, SKIN, PROTECT, KEEP_SOLID, SOLID_WITH_SOLID, SOLID_WITH_ANY, SOLID_WITH_EMPTY;
+        PAUSE, RESUME, CANCEL, SKIP, SKIN, PROTECT, KEEP_SOLID, SOLID_WITH_SOLID, SOLID_WITH_ANY, SOLID_WITH_EMPTY;
 
         public static Action of(final ReplaceMode mode) {
             return valueOf(mode.name());

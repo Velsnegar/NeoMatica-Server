@@ -101,5 +101,6 @@ public final class StationContent {
         }
         modBus.addListener((final RegisterTicketControllersEvent event) -> event.register(CHUNKS));
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, WrenchUse::onUse);
+        NeoForge.EVENT_BUS.addListener(StationBlockEntity::onEntityJoin);
     }
 }

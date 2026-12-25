@@ -15,7 +15,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
+
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -30,11 +32,11 @@ import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.piston.PistonHeadBlock;
-import net.minecraft.world.level.block.ShulkerBoxBlock;
+
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameRules;
+
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -43,6 +45,7 @@ import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -224,7 +227,6 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
             }
             case CANCEL -> endJob();
             case SKIP -> this.job.skipping = !this.job.skipping;
-            case RETRY -> this.lastProgress = this.ticks;
             default -> {}
         }
     }
@@ -438,7 +440,17 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
                 && this.mode.decide(level(), pos, expected, current, this.protect) != ReplaceMode.Decision.BLOCKED;
     }
 
-    /** Breaks a block like a pickaxe does. What it drops goes into the chests. Returns false if another mod refuses that. */
+    /** Whether a block is being erased right now, on the server's thread. */
+    private static boolean erasing;
+
+    /** Some blocks drop what is in them as soon as they are gone. */
+    static void onEntityJoin(final EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide && erasing && (event.getEntity() instanceof ItemEntity || event.getEntity() instanceof ExperienceOrb)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Erases a block and what is in it. Nothing drops: a station is no quarry. Returns false if another mod refuses that. */
     private boolean remove(final FakePlayer player, final BlockPos pos) {
         final ServerLevel world = level();
         final BlockState state = world.getBlockState(pos);
@@ -447,24 +459,15 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
         if (both && isProtected(player, List.of(half)) || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(world, pos, state, player)).isCanceled()) {
             return false;
         }
-        final List<ItemStack> drops = new ArrayList<>();
-        for (final BlockPos part : both ? List.of(pos, half) : List.of(pos)) {
-            final BlockState there = world.getBlockState(part);
-            final BlockEntity blockEntity = world.getBlockEntity(part);
-            if (blockEntity instanceof Container container && !(there.getBlock() instanceof ShulkerBoxBlock)) {
-                for (int slot = 0; slot < container.getContainerSize(); slot++) {
-                    drops.add(container.removeItemNoUpdate(slot));
-                }
+        erasing = true;
+        try {
+            if (both) {
+                world.setBlock(half, Blocks.AIR.defaultBlockState(), FLAGS);
             }
-            if (!(there.getBlock() instanceof LiquidBlock) && world.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)) {
-                drops.addAll(Block.getDrops(there, world, part, blockEntity, player, new ItemStack(Items.DIAMOND_PICKAXE)));
-            }
+            world.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
+        } finally {
+            erasing = false;
         }
-        if (both) {
-            world.setBlock(half, Blocks.AIR.defaultBlockState(), FLAGS);
-        }
-        world.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
-        drops.forEach(this::give);
         return true;
     }
 
@@ -571,12 +574,19 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
             return StationStatus.NO_FUEL;
         }
 
+        final List<BlockSnapshot> erased = new ArrayList<>();
         for (final BlockPos target : inTheWay) {
-            if (!world.getBlockState(target).isAir() && !remove(player, target)) {
-                return StationStatus.PROTECTED;
+            final BlockPos half = PrintRules.otherHalf(target, world.getBlockState(target));
+            for (final BlockPos part : half == null || !world.isLoaded(half) ? List.of(target) : List.of(target, half)) {
+                erased.add(BlockSnapshot.create(world.dimension(), world, part, FLAGS));
             }
         }
-        if (!build(player, pos, expected, world.getBlockState(pos), otherPos, other)) {
+        boolean placed = true;
+        for (final BlockPos target : inTheWay) {
+            placed = placed && (world.getBlockState(target).isAir() || remove(player, target));
+        }
+        if (!placed || !build(player, pos, expected, world.getBlockState(pos), otherPos, other)) {
+            erased.forEach(snapshot -> snapshot.restore(FLAGS)); // nothing is erased for a block that may not be placed
             return StationStatus.PROTECTED;
         }
         this.heat -= heatNeeded;
@@ -852,7 +862,7 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
                 this.status == StationStatus.NO_MATERIAL ? this.missing : Items.AIR, ready ? this.job.cursor : 0, ready ? this.job.order.length : 0,
                 this.job == null ? 0 : this.job.skipped, perBlock == 0 ? 0 : this.heat / perBlock,
                 ServerConfig.blocksPerSecond(level(this.items)), this.network.cables().size(), this.network.chests().size(), this.network.heatSources().size(),
-                this.mode, this.protect, this.job != null && this.job.skipping, isFuelFree(), driveState());
+                this.mode, this.protect, this.job != null && this.job.skipping, isFuelFree(), driveState(), hasAnyHeat());
     }
 
     void countMaterials() {
@@ -880,6 +890,8 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
 
     @Override
     public AbstractContainerMenu createMenu(final int id, final Inventory inventory, final Player player) {
+        this.lastProgress = this.ticks; // a print far away that waits gets its chunks once more
+        this.retryAt = 0;
         return new StationMenu(id, inventory, this);
     }
 

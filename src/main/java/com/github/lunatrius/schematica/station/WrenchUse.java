@@ -33,8 +33,14 @@ public final class WrenchUse {
         }
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));
-        if (event.getLevel() instanceof ServerLevel level && player.mayBuild() && level.mayInteract(player, pos)
-                && !level.getServer().isUnderSpawnProtection(level, pos, player)
+        if (event.getLevel() instanceof ServerLevel level) {
+            takeOff(level, pos, state, player);
+        }
+    }
+
+    /** Drops the block on the ground, unless the player may not break it. */
+    public static void takeOff(final ServerLevel level, final BlockPos pos, final BlockState state, final Player player) {
+        if (player.mayBuild() && level.mayInteract(player, pos) && !level.getServer().isUnderSpawnProtection(level, pos, player)
                 && !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, player)).isCanceled()) {
             level.destroyBlock(pos, true, player);
         }

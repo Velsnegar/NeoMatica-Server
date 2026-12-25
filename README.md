@@ -26,7 +26,8 @@ In survival mode and on servers, a Printing Station builds the hologram by itsel
 - Blocks with water in them cost a bucket of water, unless there is water in that place already. The empty bucket comes back.
 - When something is in the way or missing, it waits: green means printing, yellow that it needs something, red that a cable or
   chest is missing or that two stations share cables. It can also leave out everything that is missing.
-- It only breaks blocks if you choose one of the modes that replace them. What they drop goes into the chests.
+- It only breaks blocks if you choose one of the modes that replace them. They are
+  erased, with what is in them, and drop nothing.
 - The list beside its menu shows what is still missing.
 - Five upgrades, each made from the one before, raise the speed from 2 to 64 blocks per second, and the fuel for each block
   up to three times.
