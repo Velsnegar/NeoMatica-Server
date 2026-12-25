@@ -1,5 +1,6 @@
 package com.github.lunatrius.schematica.client.render;
 
+import com.github.lunatrius.schematica.Perf;
 import com.github.lunatrius.schematica.Schematica;
 import com.github.lunatrius.schematica.client.ClientSchematic;
 import com.github.lunatrius.schematica.client.Placement;
@@ -105,12 +106,18 @@ public final class SchematicRenderer {
 
     public static void onRenderStage(final RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            final long preparing = Perf.begin();
             prepare(event);
+            Perf.PREPARE.end(preparing);
             if (!visible.isEmpty()) {
+                final long drawing = Perf.begin();
                 withCamera(event, () -> drawSolid(event));
+                Perf.DRAW_SOLID.end(drawing);
             }
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES && !visible.isEmpty()) {
+            final long drawing = Perf.begin();
             withCamera(event, () -> drawTranslucent(event));
+            Perf.DRAW_TRANSLUCENT.end(drawing);
         }
     }
 
@@ -147,16 +154,25 @@ public final class SchematicRenderer {
         final long deadline = System.nanoTime() + BUILD_NANOS_PER_FRAME;
         for (final RenderSection section : sections) {
             if (section.blocksDirty) {
+                final long building = Perf.begin();
                 section.buildBlocks(view);
+                Perf.MESH.end(building);
             }
             if (section.overlayDirty) {
+                final long building = Perf.begin();
                 section.buildOverlay(view);
+                Perf.OVERLAY.end(building);
             }
             if (System.nanoTime() > deadline) {
                 break;
             }
         }
         visible = sections;
+    }
+
+    /** For measurements: how many meshes in view are not up to date yet, or -1 before the next frame. */
+    public static int pending() {
+        return rebuild ? -1 : (int) visible.stream().filter(section -> section.blocksDirty || section.overlayDirty).count();
     }
 
     private static void createSections(final Placement placement) {

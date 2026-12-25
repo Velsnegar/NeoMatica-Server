@@ -38,3 +38,7 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+
+# Reference schematics and raw measurements stay on this computer
+perf/fixtures/
+perf/raw/

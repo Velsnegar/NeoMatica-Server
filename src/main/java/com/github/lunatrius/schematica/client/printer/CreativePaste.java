@@ -1,5 +1,6 @@
 package com.github.lunatrius.schematica.client.printer;
 
+import com.github.lunatrius.schematica.Perf;
 import com.github.lunatrius.schematica.Schematica;
 import com.github.lunatrius.schematica.client.LayerMode;
 import com.github.lunatrius.schematica.client.Materials;
@@ -143,7 +144,10 @@ public final class CreativePaste {
             return;
         }
         try {
-            if (paste.work()) {
+            final long begin = Perf.begin();
+            final boolean done = paste.work();
+            Perf.PASTE.end(begin);
+            if (done) {
                 paste.addEntities();
                 paste.end();
                 tell(paste.result(), false);

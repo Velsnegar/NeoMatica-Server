@@ -1,6 +1,7 @@
 package com.github.lunatrius.schematica.station;
 
 import com.github.lunatrius.schematica.config.ServerConfig;
+import com.github.lunatrius.schematica.Perf;
 import com.github.lunatrius.schematica.mixin.BaseContainerAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -41,6 +42,13 @@ record CableNetwork(List<BlockPos> cables, List<BlockPos> chests, List<BlockPos>
     static final CableNetwork EMPTY = new CableNetwork(List.of(), List.of(), List.of(), List.of(), null, false, Set.of());
 
     static CableNetwork scan(final ServerLevel level, final BlockPos station) {
+        final long begin = Perf.begin();
+        final CableNetwork network = search(level, station);
+        Perf.SCAN.end(begin);
+        return network;
+    }
+
+    private static CableNetwork search(final ServerLevel level, final BlockPos station) {
         final int limit = ServerConfig.MAX_CABLES.get();
         final Set<BlockPos> seen = new HashSet<>();
         final Set<BlockPos> chests = new LinkedHashSet<>();
@@ -157,6 +165,7 @@ record CableNetwork(List<BlockPos> cables, List<BlockPos> chests, List<BlockPos>
     }
 
     Map<Item, Integer> countItems(final ServerLevel level) {
+        final long begin = Perf.begin();
         final Map<Item, Integer> items = new HashMap<>();
         for (final IItemHandler handler : contents(level, this.chests)) {
             for (int slot = 0; slot < handler.getSlots(); slot++) {
@@ -166,11 +175,13 @@ record CableNetwork(List<BlockPos> cables, List<BlockPos> chests, List<BlockPos>
                 }
             }
         }
+        Perf.COUNT_ITEMS.end(begin);
         return items;
     }
 
     /** Returns how many of the items were found. When simulating, they stay where they are. */
     int extract(final ServerLevel level, final Item item, final int count, final boolean simulate) {
+        final long begin = Perf.begin();
         int left = count;
         for (final IItemHandler handler : contents(level, this.chests)) {
             for (int slot = 0; slot < handler.getSlots() && left > 0; slot++) {
@@ -179,6 +190,7 @@ record CableNetwork(List<BlockPos> cables, List<BlockPos> chests, List<BlockPos>
                 }
             }
         }
+        Perf.EXTRACT.end(begin);
         return count - left;
     }
 

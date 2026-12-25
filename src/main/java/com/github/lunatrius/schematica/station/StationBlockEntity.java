@@ -3,6 +3,7 @@ package com.github.lunatrius.schematica.station;
 import com.github.lunatrius.schematica.config.ServerConfig;
 import com.github.lunatrius.schematica.schematic.PrintRules;
 import com.github.lunatrius.schematica.schematic.ReplaceMode;
+import com.github.lunatrius.schematica.Perf;
 import com.github.lunatrius.schematica.Schematica;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.ChatFormatting;
@@ -255,6 +256,12 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
     // Work
 
     void serverTick() {
+        final long begin = Perf.begin();
+        tick();
+        Perf.STATION.end(begin);
+    }
+
+    private void tick() {
         this.ticks++;
         if (this.networkVersion != Stations.getNetworkVersion() || this.ticks % RESCAN_TICKS == 0) {
             final boolean changed = this.networkVersion != Stations.getNetworkVersion();
@@ -350,7 +357,9 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
             final int index = this.job.order[this.job.cursor];
             final boolean checking = this.job.isChecking();
             final int skipped = this.job.skipped;
+            final long placing = Perf.begin();
             StationStatus result = place(index);
+            Perf.PLACE.end(placing);
             if (result != null && result.concernsBlock() && this.job.skipping) {
                 this.job.skipped++;
                 result = null;
