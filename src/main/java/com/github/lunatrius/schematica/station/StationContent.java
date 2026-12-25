@@ -20,9 +20,11 @@ import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
 import net.neoforged.neoforge.common.world.chunk.TicketController;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -103,5 +105,7 @@ public final class StationContent {
         modBus.addListener(EventPriority.LOWEST, CableNetwork::onCapabilities);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, WrenchUse::onUse);
         NeoForge.EVENT_BUS.addListener(StationBlockEntity::onEntityJoin);
+        // The first one takes much longer than all others, which is better now than while somebody plays.
+        NeoForge.EVENT_BUS.addListener((final ServerStartedEvent event) -> FakePlayerFactory.getMinecraft(event.getServer().overworld()));
     }
 }

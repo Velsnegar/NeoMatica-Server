@@ -97,6 +97,7 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
     /** Only while somebody looks at the menu. */
     @Nullable
     private MaterialCount materials;
+    private int materialsCountedAt = -1;
 
     private CableNetwork network = CableNetwork.EMPTY;
     /** While the cables are being followed. Until that is done, the last result is used. */
@@ -856,8 +857,18 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
         while (this.chunks.size() > MAX_CHUNKS + this.network.chunks().size()) {
             final long oldest = this.chunks.iterator().next();
             this.chunks.remove(oldest);
-            force(oldest, false);
+            if (isOwn(oldest)) {
+                this.chunks.add(oldest); // without its own chunk it would stop, and nobody would be there to wake it up
+                this.heldLast = oldest;
+            } else {
+                force(oldest, false);
+            }
         }
+    }
+
+    /** Whether the station itself or a part of its network is there. */
+    private boolean isOwn(final long chunk) {
+        return chunk == ChunkPos.asLong(this.worldPosition) || this.network.chunks().contains(chunk);
     }
 
     private void force(final long chunk, final boolean add) {
@@ -974,6 +985,10 @@ public class StationBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     void countMaterials() {
+        if (this.materialsCountedAt == this.ticks) {
+            return; // several players are looking at the same menu
+        }
+        this.materialsCountedAt = this.ticks;
         if (this.job == null || !this.job.isReady()) {
             this.materials = null;
             return;
